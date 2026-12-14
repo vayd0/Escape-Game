@@ -147,7 +147,7 @@ export default function House() {
     if (!c) return;
     const now = state.clock.elapsedTime;
     const blink = now % 3.4 < 0.13 ? 0.08 : 1;
-    c.kennel.eyes.forEach((e) => (e.scale.y = 0.03 * blink));
+    c.kennel.eyes.forEach((e) => (e.scale.y = 0.075 * blink));
     c.kennel.grr.forEach((g, i) => {
       const t = now / 2.6 + i / 4, p = t % 1, sd = Math.floor(t) * 4 + i, a = -0.9 + ((sd * 0.618) % 1) * 1.8;
       const out = 1 - (1 - p) ** 3, k = Math.min(p * 5, 1), pop = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;

@@ -21,4 +21,8 @@ export const game = {
   poke: 0,
   feet: new Vector3(),
   locked: false,
+  dark: 0,
+  busy: 0,
+  busyStart: 0,
+  handle: new Vector3(),
 };

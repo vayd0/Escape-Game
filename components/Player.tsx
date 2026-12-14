@@ -113,7 +113,16 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     let wx = fwdX * iz - fwdZ * ix;
     let wz = fwdZ * iz + fwdX * ix;
     const len = Math.hypot(wx, wz);
-    const speed = game.locked && len > 0 ? (s.run ? CHILD.run : CHILD.walk) : 0;
+    const busy = performance.now() < game.busy;
+    if (busy) {
+      const ty = Math.atan2(-(game.handle.x - s.feet.x), -(game.handle.z - s.feet.z));
+      const tp = Math.atan2(game.handle.y - s.eyeY, Math.hypot(game.handle.x - s.feet.x, game.handle.z - s.feet.z));
+      const kk = 1 - Math.exp(-dt * 6);
+      s.euler.y += Math.atan2(Math.sin(ty - s.euler.y), Math.cos(ty - s.euler.y)) * kk;
+      s.euler.x += (tp - s.euler.x) * kk;
+      camera.quaternion.setFromEuler(s.euler);
+    }
+    const speed = game.locked && len > 0 && !busy ? (s.run ? CHILD.run : CHILD.walk) : 0;
     if (len > 0) { wx /= len; wz /= len; }
 
     const accel = 1 - Math.exp(-dt * (speed > 0 ? 10 : 14));

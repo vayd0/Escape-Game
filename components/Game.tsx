@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { EffectComposer, ToneMapping } from "@react-three/postprocessing";
+import { Stats } from "@react-three/drei";
 import { ToneMappingMode } from "postprocessing";
 import House from "./House";
 import Player from "./Player";
@@ -29,6 +30,7 @@ export default function Game() {
         camera={{ fov: 70, near: 0.1, far: 60, position: [0, CHILD.eye, 0] }}
       >
         <Player spawn={[4.5, 0.06, 0]} yaw={Math.PI / 2} />
+        <Stats />
         <House />
         <Outside />
         <Suspense fallback={null}>

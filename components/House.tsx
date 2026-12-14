@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { buildHouse } from "@/lib/buildHouse";
+import { buildHouse, K } from "@/lib/buildHouse";
 import { CHILD, game } from "@/lib/game";
 
 type Door = {
@@ -15,10 +15,12 @@ type Door = {
   len: number;
   mid: THREE.Vector3;
   openedAt: number;
+  pending?: number;
+  openAt?: number;
   idx: number[];
 };
 
-type HouseCtx = { doors: Door[]; dispose: () => void };
+type HouseCtx = { doors: Door[]; hemi: THREE.HemisphereLight; dispose: () => void };
 
 function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
   const buckets = new Map<string, { mat: THREE.Material; mesh: THREE.Mesh; geos: THREE.BufferGeometry[] }>();
@@ -113,6 +115,11 @@ export default function House() {
     const now = state.clock.elapsedTime;
     const { ray, dir, doorMeshes } = tools.current;
     const feet = game.feet;
+    const px = feet.x / K + 690, pz = feet.z / K + 300;
+    const dark = feet.y < -0.3 ? 1 : px > 270 && px < 392 && pz > 84 && pz < 262 ? THREE.MathUtils.smoothstep(392 - px, 0, 40) : 0;
+    game.dark += (dark - game.dark) * (1 - Math.exp(-delta * 3));
+    c.hemi.intensity = 0.85 * (1 - game.dark);
+    scene.environmentIntensity = 0.6 * (1 - game.dark);
     const flat = (v: THREE.Vector3) => Math.hypot(v.x - feet.x, v.z - feet.z);
 
     if (game.interact) {
@@ -127,8 +134,12 @@ export default function House() {
           const h = d.group.position;
           const leafMid = (a: number) => Math.hypot(h.x + Math.cos(a) * d.len * 0.5 - feet.x, h.z - Math.sin(a) * d.len * 0.5 - feet.z);
           const a1 = d.closed + Math.PI / 2, a2 = d.closed - Math.PI / 2;
-          d.target = leafMid(a1) > leafMid(a2) ? a1 : a2;
-          d.openedAt = now;
+          d.pending = leafMid(a1) > leafMid(a2) ? a1 : a2;
+          d.openAt = now + 0.45;
+          d.openedAt = now + 0.45;
+          d.group.localToWorld(game.handle.set(d.len - 0.07, 0.95, 0));
+          game.busyStart = performance.now();
+          game.busy = game.busyStart + 1100;
         } else if (flat(d.mid) > 0.6) {
           d.target = d.closed;
         }
@@ -136,6 +147,7 @@ export default function House() {
     }
 
     c.doors.forEach((d) => {
+      if (d.pending !== undefined && now >= (d.openAt ?? 0)) { d.target = d.pending; d.pending = undefined; }
       if (d.target !== d.closed && now - d.openedAt > 1.5 && flat(d.mid) > d.len + CHILD.radius + 0.5) d.target = d.closed;
       const diff = wrap(d.target - d.group.rotation.y);
       if (Math.abs(diff) < 0.0005) return;

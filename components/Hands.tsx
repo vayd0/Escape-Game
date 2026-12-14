@@ -221,12 +221,16 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const t = state.clock.elapsedTime;
     const k = 1 - Math.exp(-dt * 9);
     if (game.grab) holdUntil.current = t + 0.7;
-    const up = game.grab || t < holdUntil.current || performance.now() - game.poke < 700;
+    const dp = (performance.now() - game.busyStart) / 1100;
+    const door = dp >= 0 && dp < 1;
+    const up = door || game.grab || t < holdUntil.current || performance.now() - game.poke < 700;
     raise.current += ((up ? 1 : 0) - raise.current) * (1 - Math.exp(-dt * (up ? 10 : 4)));
     const r = raise.current;
     if (mesh.current) mesh.current.visible = r > 0.01;
     if (r <= 0.01) return;
     lerpPose(cur[0], up ? POSES.grab : POSES.rest, k);
+    const reach = door ? Math.sin(Math.min(dp / 0.4, 1) * Math.PI / 2) * (1 - THREE.MathUtils.smoothstep(dp, 0.75, 1)) : 0;
+    const pull = door ? THREE.MathUtils.smoothstep(dp, 0.4, 0.8) : 0;
     const ks = 1 - Math.exp(-dt * 6);
     sm[0] += (game.look[0] - sm[0]) * ks;
     sm[1] += (game.look[1] - sm[1]) * ks;
@@ -239,7 +243,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
 
     rig(cur[0], A, B, 0, t);
     rig(cur[1], A, B, N, t);
-    const hp: V3 = [1.4 * (0.72 - sm[0] * 0.12 + sway + bx), 1.4 * (-2.6 + ease * 1.62 + sm[1] * 0.08 + by), 1.4 * (-2.1 - ease * 0.15)];
+    const hp: V3 = [1.4 * (0.72 - sm[0] * 0.12 + sway + bx - reach * 0.45 + pull * 0.35), 1.4 * (-2.6 + ease * 1.62 + sm[1] * 0.08 + by - pull * 0.12), 1.4 * (-2.1 - ease * 0.15 - reach * 0.35 + pull * 0.25)];
     place(W, 0, hp, -0.25 - sm[0] * 0.08, 0.85, -0.3 + sway, false);
     material.uniforms.uBound.value.set(hp[0], hp[1], hp[2], 2.6);
     place(W, 16, [-0.75, -6, -2.0], 0, 0, 0, true);

@@ -48,6 +48,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
         game.poke = performance.now();
       }
       if (e.code === "ShiftLeft" || e.code === "ShiftRight") s.run = true;
+      if (e.code === "Space" && game.locked && !e.repeat && s.vy === 0 && performance.now() > game.busy) s.vy = 1.1;
     };
     const ku = (e: KeyboardEvent) => {
       s.pressed.delete(e.code);
@@ -126,8 +127,8 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     if (len > 0) { wx /= len; wz /= len; }
     let spd = speed;
     const ph = (performance.now() - game.busyStart) / 3000;
-    const p0 = game.pull ? 0.24 : 0.28, p1 = game.pull ? 0.64 : 0.8;
-    if (busy && !game.approach && ph > p0 && ph < p1) { wx = game.push.x; wz = game.push.z; spd = (game.pull ? 1.9 : 1.0) * Math.sin(((ph - p0) / (p1 - p0)) * Math.PI); }
+    const p0 = game.pull ? 0.22 : 0.28, p1 = game.pull ? 0.46 : 0.8;
+    if (busy && !game.approach && ph > p0 && ph < p1) { wx = game.push.x; wz = game.push.z; spd = (game.pull ? 1.8 : 1.0) * Math.sin(((ph - p0) / (p1 - p0)) * Math.PI); }
     if (game.approach) {
       const ax = game.stand.x - s.feet.x, az = game.stand.z - s.feet.z, al = Math.hypot(ax, az);
       if (al > 0.01) { wx = ax / al; wz = az / al; spd = Math.min(CHILD.walk, al * 6); }
@@ -142,7 +143,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     if (blocked("z", sz)) s.vel.z = 0; else s.feet.z += sz;
 
     const g = groundAt(s.feet.x, s.feet.z, s.feet.y + RAY_HEIGHTS[0]);
-    if (g >= s.feet.y - 0.02) {
+    if (s.vy <= 0 && g >= s.feet.y - 0.02) {
       s.feet.y = g;
       s.vy = 0;
     } else {

@@ -53,7 +53,8 @@ vec2 hand(vec3 q, int o){
  for (int n = 0; n < 5; n++) { float dn = seg(q, o + 18 + n); if (dn < d + 0.0035) m = 1.0; d = min(d, dn + 0.0005); }
  float sl = rcone(q, uArm.xyz * 0.28 + vec3(0.0, -0.02, 0.0), uArm.xyz * uArm.w, 0.31, 0.5);
  float az = dot(q, uArm.xyz);
- float ang = atan(q.y, q.x); float rib = smoothstep(0.6, 0.28, az) * 0.012 * sin(ang * 30.0);
+ vec3 au = normalize(cross(uArm.xyz, vec3(0.0, 1.0, 0.0))); vec3 av = cross(uArm.xyz, au);
+ float ang = atan(dot(q, av), dot(q, au)); float rib = smoothstep(0.6, 0.28, az) * 0.012 * sin(ang * 30.0);
  sl += rib + 0.006 * vnoise(q * 30.0) + 0.02 * smoothstep(1.0, 2.6, az) * sin(az * 4.0 + ang * 2.0);
  if (sl < d) return vec2(sl, 2.0);
  return vec2(d, m);
@@ -147,7 +148,7 @@ function rig(pose: Pose, A: Float32Array, B: Float32Array, o: number, time: numb
       acc += pose.f[f][j] + Math.sin(time * 1.3 + f * 0.9 + j) * 0.04;
       const dj = rot(d, axis, acc);
       const q = add(p, sc(dj, F.len[j]));
-      const r2 = r * (j === 2 ? 0.86 : 0.93);
+      const r2 = r * (j === 2 ? 0.96 : 0.95);
       put(4 + f * 3 + j, p, r, q, r2);
       if (j === 2) {
         const dor = rot(up, axis, acc);
@@ -161,12 +162,12 @@ function rig(pose: Pose, A: Float32Array, B: Float32Array, o: number, time: numb
   const td = rot(nz([-0.58, -0.16, -0.8]), [0, 1, 0], pose.t[0]);
   const tax = nz(cross(td, nz([0.65, -0.55, -0.25])));
   let tr = 0.112, tp = add(tb, sc(td, 0.16)), tacc = 0;
-  const tl = [0.27, 0.22];
+  const tl = [0.26, 0.17];
   for (let k = 0; k < 2; k++) {
     tacc += pose.t[k + 1] + (k === 0 ? 0.1 : 0);
     const dk = rot(td, tax, tacc);
     const tq = add(tp, sc(dk, tl[k]));
-    const tr2 = tr * (k ? 0.8 : 0.86);
+    const tr2 = tr * (k ? 0.97 : 0.93);
     put(16 + k, k === 0 ? tb : tp, k === 0 ? 0.11 : tr, tq, tr2);
     if (k === 1) {
       let dorF = nz(cross(tax, dk));

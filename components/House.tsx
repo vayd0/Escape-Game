@@ -5,7 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildHouse, K } from "@/lib/buildHouse";
-import { CHILD, game } from "@/lib/game";
+import { game } from "@/lib/game";
 
 type Door = {
   group: THREE.Group;
@@ -62,7 +62,7 @@ function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-const REACH = 2.2;
+const REACH = 1.4;
 
 export default function House() {
   const { gl, scene, camera } = useThree();
@@ -126,13 +126,22 @@ export default function House() {
     scene.environmentIntensity = 0.3 * (1 - game.dark);
     const flat = (v: THREE.Vector3) => Math.hypot(v.x - feet.x, v.z - feet.z);
 
+    camera.getWorldDirection(dir);
+    ray.set(camera.position, dir);
+    ray.far = REACH;
+    const hit = ray.intersectObjects(doorMeshes, false)[0];
+    const looked = hit?.object.userData.door as Door | undefined;
+    game.hint = game.locked && !!looked && looked.target === looked.closed && looked.pending === undefined && !game.approach && performance.now() > game.busy;
+    if (game.hint && looked) {
+      const h = looked.group.position;
+      const s = Math.sign((feet.x - h.x) * Math.sin(looked.closed) + (feet.z - h.z) * Math.cos(looked.closed)) || 1;
+      looked.levers[s > 0 ? 1 : 0].localToWorld(game.hintPos.set(-0.07, 0, s * 0.052));
+      game.hintPos.y += 0.07;
+      game.hintPos.project(camera);
+    }
     if (game.interact) {
       game.interact = false;
-      camera.getWorldDirection(dir);
-      ray.set(camera.position, dir);
-      ray.far = REACH;
-      const hit = ray.intersectObjects(doorMeshes, false)[0];
-      const d = hit?.object.userData.door as Door | undefined;
+      const d = looked;
       if (d) {
         if (d.target === d.closed) {
           const h = d.group.position;
@@ -178,7 +187,6 @@ export default function House() {
 
     c.doors.forEach((d) => {
       if (d.pending !== undefined && now >= (d.openAt ?? 0)) { d.target = d.pending; d.pending = undefined; }
-      if (d.target !== d.closed && now - d.openedAt > 1.5 && flat(d.mid) > d.len + CHILD.radius + 0.5) d.target = d.closed;
       const diff = wrap(d.target - d.group.rotation.y);
       if (Math.abs(diff) < 0.0005) return;
       d.group.rotation.y += diff * (1 - Math.exp(-delta * (d.target === d.closed ? 3 : 2.2)));

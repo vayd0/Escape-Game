@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { EffectComposer, N8AO, ToneMapping } from "@react-three/postprocessing";
 import { Stats } from "@react-three/drei";
@@ -11,7 +11,24 @@ import Hands from "./Hands";
 import Furniture from "./Furniture";
 import Outside from "./Outside";
 import Cartoon from "./Cartoon";
-import { CHILD } from "@/lib/game";
+import { CHILD, game } from "@/lib/game";
+
+function Hint() {
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let id = 0;
+    const tick = () => {
+      const s = el.current!.style;
+      s.opacity = game.hint ? "1" : "0";
+      s.left = `${(game.hintPos.x + 1) * 50}%`;
+      s.top = `${(1 - game.hintPos.y) * 50}%`;
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return <div ref={el} className="hint"><kbd>E</kbd> Ouvrir</div>;
+}
 
 export default function Game() {
   const [locked, setLocked] = useState(false);
@@ -43,13 +60,14 @@ export default function Game() {
           <Cartoon />
         </EffectComposer>
       </Canvas>
+      <Hint />
       {locked ? (
         <div className="crosshair" />
       ) : (
         <div className="overlay">
           <h1>La maison</h1>
           <p>Cliquer pour jouer</p>
-          <p className="keys">ZQSD / flèches : marcher · Maj : courir · souris : regarder · E / clic : porte, attraper · Échap : pause</p>
+          <p className="keys">ZQSD / flèches : marcher · Maj : courir · Espace : sauter · souris : regarder · E / clic : porte, attraper · Échap : pause</p>
         </div>
       )}
     </div>

@@ -25,4 +25,6 @@ export const game = {
   busy: 0,
   busyStart: 0,
   handle: new Vector3(),
+  stand: new Vector3(),
+  approach: false,
 };

@@ -5,7 +5,7 @@ import { Sky } from "@react-three/drei";
 import * as THREE from "three";
 import { planX, planZ } from "@/lib/buildHouse";
 
-const SUN: [number, number, number] = [-8.5, 6.2, 9.5];
+const SUN: [number, number, number] = [-1, 2.6, -8];
 const TREES = 32;
 
 export default function Outside() {
@@ -41,7 +41,7 @@ export default function Outside() {
 
   return (
     <>
-      <fog attach="fog" args={["#d4dde3", 28, 58]} />
+      <fog attach="fog" args={["#c98f6a", 28, 58]} />
       <Sky distance={55} sunPosition={SUN} turbidity={4} rayleigh={1.2} mieCoefficient={0.004} mieDirectionalG={0.85} />
       <mesh rotation-x={-Math.PI / 2} position-y={-0.002} geometry={ground} receiveShadow>
         <meshStandardMaterial color="#5f8a3e" roughness={1} />

@@ -96,8 +96,11 @@ const FING = [
   { base: [0.245, 0.0, -0.8] as V3, yaw: 0.16, len: [0.28, 0.17, 0.15], r: 0.076 },
 ];
 
+const GRIP = new THREE.Vector3(0.25, -0.9, 0.6);
+
 const POSES: Record<string, Pose> = {
   rest: { f: [[0.22, 0.32, 0.2], [0.28, 0.38, 0.24], [0.34, 0.44, 0.28], [0.42, 0.5, 0.32]], t: [0.1, 0.2, 0.2], spread: 1.0 },
+  open: { f: [[0.05, 0.08, 0.05], [0.04, 0.06, 0.04], [0.05, 0.07, 0.05], [0.08, 0.1, 0.06]], t: [0.35, 0.1, 0.05], spread: 1.35 },
   grab: { f: [[1.3, 1.55, 1.0], [1.38, 1.6, 1.05], [1.45, 1.6, 1.05], [1.5, 1.6, 1.0]], t: [-0.15, 0.55, 0.5], spread: 0.55 },
 };
 
@@ -188,6 +191,9 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
   const mesh = useRef<THREE.Mesh>(null);
   const raise = useRef(0);
   const holdUntil = useRef(0);
+  const camera = useThree((s) => s.camera);
+  const knob = useRef(new THREE.Vector3());
+  const knob0 = useRef(new THREE.Vector3());
 
   const { material, A, B, W, cur, sm } = useMemo(() => {
     const A = new Float32Array(48 * 4);
@@ -221,16 +227,21 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const t = state.clock.elapsedTime;
     const k = 1 - Math.exp(-dt * 9);
     if (game.grab) holdUntil.current = t + 0.7;
-    const dp = (performance.now() - game.busyStart) / 1100;
+    const dp = (performance.now() - game.busyStart) / 1900;
     const door = dp >= 0 && dp < 1;
     const up = door || game.grab || t < holdUntil.current || performance.now() - game.poke < 700;
     raise.current += ((up ? 1 : 0) - raise.current) * (1 - Math.exp(-dt * (up ? 10 : 4)));
     const r = raise.current;
     if (mesh.current) mesh.current.visible = r > 0.01;
     if (r <= 0.01) return;
-    lerpPose(cur[0], up ? POSES.grab : POSES.rest, k);
-    const reach = door ? Math.sin(Math.min(dp / 0.4, 1) * Math.PI / 2) * (1 - THREE.MathUtils.smoothstep(dp, 0.75, 1)) : 0;
-    const pull = door ? THREE.MathUtils.smoothstep(dp, 0.4, 0.8) : 0;
+    lerpPose(cur[0], door && (dp < 0.24 || dp > 0.82) ? POSES.open : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
+    const S = THREE.MathUtils.smoothstep;
+    const reach = door ? S(dp, 0, 0.22) * (1 - S(dp, 0.86, 1)) : 0;
+    const turn = door ? S(dp, 0.3, 0.42) * (1 - S(dp, 0.5, 0.6)) : 0;
+    const hold = door ? S(dp, 0.24, 0.3) * (1 - S(dp, 0.8, 0.86)) : 0;
+    const kc = camera.worldToLocal(knob.current.copy(game.handle));
+    if (!door || dp < 0.26) knob0.current.copy(kc);
+    const kt = kc.sub(knob0.current).clampLength(0, 0.3).add(knob0.current).multiplyScalar(10).add(GRIP);
     const ks = 1 - Math.exp(-dt * 6);
     sm[0] += (game.look[0] - sm[0]) * ks;
     sm[1] += (game.look[1] - sm[1]) * ks;
@@ -243,8 +254,10 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
 
     rig(cur[0], A, B, 0, t);
     rig(cur[1], A, B, N, t);
-    const hp: V3 = [1.4 * (0.72 - sm[0] * 0.12 + sway + bx - reach * 0.45 + pull * 0.35), 1.4 * (-2.6 + ease * 1.62 + sm[1] * 0.08 + by - pull * 0.12), 1.4 * (-2.1 - ease * 0.15 - reach * 0.35 + pull * 0.25)];
-    place(W, 0, hp, -0.25 - sm[0] * 0.08, 0.85, -0.3 + sway, false);
+    const hp: V3 = [1.4 * (0.72 - sm[0] * 0.12 + sway + bx), 1.4 * (-2.6 + ease * 1.62 + sm[1] * 0.08 + by), 1.4 * (-2.1 - ease * 0.15)];
+    const gw = Math.max(reach, hold);
+    hp[0] += (kt.x - hp[0]) * gw; hp[1] += (kt.y - hp[1]) * gw; hp[2] += (kt.z - hp[2]) * gw;
+    place(W, 0, hp, -0.25 - sm[0] * 0.08, 0.85, -0.3 + sway - turn * 0.9, false);
     material.uniforms.uBound.value.set(hp[0], hp[1], hp[2], 2.6);
     place(W, 16, [-0.75, -6, -2.0], 0, 0, 0, true);
     material.uniforms.uRes.value.set(size.width, size.height);

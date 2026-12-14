@@ -113,7 +113,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     let wx = fwdX * iz - fwdZ * ix;
     let wz = fwdZ * iz + fwdX * ix;
     const len = Math.hypot(wx, wz);
-    const busy = performance.now() < game.busy;
+    const busy = game.approach || performance.now() < game.busy;
     if (busy) {
       const ty = Math.atan2(-(game.handle.x - s.feet.x), -(game.handle.z - s.feet.z));
       const tp = Math.atan2(game.handle.y - s.eyeY, Math.hypot(game.handle.x - s.feet.x, game.handle.z - s.feet.z));
@@ -124,10 +124,15 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     }
     const speed = game.locked && len > 0 && !busy ? (s.run ? CHILD.run : CHILD.walk) : 0;
     if (len > 0) { wx /= len; wz /= len; }
+    let spd = speed;
+    if (game.approach) {
+      const ax = game.stand.x - s.feet.x, az = game.stand.z - s.feet.z, al = Math.hypot(ax, az);
+      if (al > 0.01) { wx = ax / al; wz = az / al; spd = Math.min(CHILD.walk, al * 6); }
+    }
 
-    const accel = 1 - Math.exp(-dt * (speed > 0 ? 10 : 14));
-    s.vel.x += (wx * speed - s.vel.x) * accel;
-    s.vel.z += (wz * speed - s.vel.z) * accel;
+    const accel = 1 - Math.exp(-dt * (speed > 0 || game.approach ? 10 : 14));
+    s.vel.x += (wx * spd - s.vel.x) * accel;
+    s.vel.z += (wz * spd - s.vel.z) * accel;
 
     const sx = s.vel.x * dt, sz = s.vel.z * dt;
     if (blocked("x", sx)) s.vel.x = 0; else s.feet.x += sx;

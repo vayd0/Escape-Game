@@ -60,11 +60,13 @@ function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-const REACH = 1.6;
+const REACH = 2.2;
 
 export default function House() {
   const { gl, scene, camera } = useThree();
   const ctx = useRef<HouseCtx | null>(null);
+  const active = useRef<Door | null>(null);
+  const waiting = useRef<{ d: Door; since: number } | null>(null);
   const tools = useRef({ ray: new THREE.Raycaster(), dir: new THREE.Vector3(), doorMeshes: [] as THREE.Object3D[] });
 
   useLayoutEffect(() => {
@@ -118,8 +120,8 @@ export default function House() {
     const px = feet.x / K + 690, pz = feet.z / K + 300;
     const dark = feet.y < -0.3 ? 1 : px > 270 && px < 392 && pz > 84 && pz < 262 ? THREE.MathUtils.smoothstep(392 - px, 0, 40) : 0;
     game.dark += (dark - game.dark) * (1 - Math.exp(-delta * 3));
-    c.hemi.intensity = 0.85 * (1 - game.dark);
-    scene.environmentIntensity = 0.6 * (1 - game.dark);
+    c.hemi.intensity = 0.5 - 0.3 * game.dark;
+    scene.environmentIntensity = 0.28 * (1 - game.dark);
     const flat = (v: THREE.Vector3) => Math.hypot(v.x - feet.x, v.z - feet.z);
 
     if (game.interact) {
@@ -135,15 +137,33 @@ export default function House() {
           const leafMid = (a: number) => Math.hypot(h.x + Math.cos(a) * d.len * 0.5 - feet.x, h.z - Math.sin(a) * d.len * 0.5 - feet.z);
           const a1 = d.closed + Math.PI / 2, a2 = d.closed - Math.PI / 2;
           d.pending = leafMid(a1) > leafMid(a2) ? a1 : a2;
-          d.openAt = now + 0.45;
-          d.openedAt = now + 0.45;
+          d.openAt = Infinity;
+          d.openedAt = Infinity;
           d.group.localToWorld(game.handle.set(d.len - 0.07, 0.95, 0));
-          game.busyStart = performance.now();
-          game.busy = game.busyStart + 1100;
+          const nx = Math.sin(d.closed), nz = Math.cos(d.closed);
+          const side = Math.sign((feet.x - game.handle.x) * nx + (feet.z - game.handle.z) * nz) || 1;
+          game.stand.set(game.handle.x + nx * side * 0.3 - Math.cos(d.closed) * 0.12, feet.y, game.handle.z + nz * side * 0.3 + Math.sin(d.closed) * 0.12);
+          game.approach = true;
+          waiting.current = { d, since: now };
         } else if (flat(d.mid) > 0.6) {
           d.target = d.closed;
         }
       }
+    }
+
+    const w = waiting.current;
+    if (w && (flat(game.stand) < 0.05 || now - w.since > 2.5)) {
+      game.approach = false;
+      game.busyStart = performance.now();
+      game.busy = game.busyStart + 1900;
+      w.d.openAt = now + 1.0;
+      w.d.openedAt = now + 1.0;
+      active.current = w.d;
+      waiting.current = null;
+    }
+    if (active.current) {
+      active.current.group.localToWorld(game.handle.set(active.current.len - 0.07, 0.95, 0));
+      if (performance.now() > game.busy) active.current = null;
     }
 
     c.doors.forEach((d) => {

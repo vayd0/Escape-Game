@@ -136,8 +136,8 @@ export default function House() {
       game.hintPos.copy(looked.mid).project(camera);
       const nx = Math.sin(looked.closed), nz = Math.cos(looked.closed);
       const s = Math.sign((feet.x - looked.mid.x) * nx + (feet.z - looked.mid.z) * nz) || 1;
-      game.hintTilt[0] = Math.atan2(dir.x * nz - dir.z * nx, -(dir.x * nx + dir.z * nz)) * s * 0.18;
-      game.hintTilt[1] = dir.y * 0.18;
+      game.hintTilt[0] = Math.atan2(dir.x * nz - dir.z * nx, -(dir.x * nx + dir.z * nz)) * s * 0.05;
+      game.hintTilt[1] = dir.y * 0.05;
     }
     if (game.interact) {
       game.interact = false;

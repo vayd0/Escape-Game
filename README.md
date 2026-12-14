@@ -1,0 +1,5 @@
+# EscapeG
+
+```
+npm run dev
+```

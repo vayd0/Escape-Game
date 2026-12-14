@@ -101,7 +101,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
-    s.near = game.colliders.filter((_, i) => game.boxes[i].distanceToPoint(s.feet) < 1.5);
+    s.near = game.colliders.filter((o, i) => !o.userData.held && game.boxes[i].distanceToPoint(s.feet) < 1.5);
 
     let ix = 0, iz = 0;
     s.pressed.forEach((c) => {

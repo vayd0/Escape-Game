@@ -24,7 +24,7 @@ type Door = {
 
 type Drawer = { knob: THREE.Object3D; ang?: number; at?: number; group: THREE.Group; out?: THREE.Vector3; t: number; target: number; mid: THREE.Vector3; closed: number; idx: number[] };
 
-type HouseCtx = { doors: Door[]; drawers: Drawer[]; hemi: THREE.HemisphereLight; dispose: () => void };
+type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; dispose: () => void };
 
 function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
   const buckets = new Map<string, { mat: THREE.Material; mesh: THREE.Mesh; geos: THREE.BufferGeometry[] }>();
@@ -72,6 +72,7 @@ export default function House() {
   const ctx = useRef<HouseCtx | null>(null);
   const active = useRef<Door | null>(null);
   const activeDrawer = useRef<Drawer | null>(null);
+  const stool = useRef({ held: false, idx: [] as number[], meshes: [] as THREE.Object3D[], dist: 0.5, ang: 0, mid: new THREE.Vector3(), closed: 0 });
   const waiting = useRef<{ d: Door; since: number } | null>(null);
   const tools = useRef({ ray: new THREE.Raycaster(), dir: new THREE.Vector3(), doorMeshes: [] as THREE.Object3D[], hitMeshes: [] as THREE.Object3D[] });
 
@@ -114,7 +115,18 @@ export default function House() {
         }
       });
     });
-    tools.current.hitMeshes = [...tools.current.doorMeshes, ...drawerMeshes];
+    const st = stool.current;
+    st.idx = [];
+    st.meshes = [];
+    c.stool.traverse((o) => {
+      const i = game.colliders.indexOf(o);
+      if (i >= 0) st.idx.push(i);
+      if ((o as THREE.Mesh).isMesh) {
+        o.userData.stool = true;
+        st.meshes.push(o);
+      }
+    });
+    tools.current.hitMeshes = [...tools.current.doorMeshes, ...drawerMeshes, ...st.meshes];
     const merged = mergeStatic(added, new Set(tools.current.hitMeshes));
     scene.add(merged);
     added.push(merged);
@@ -149,10 +161,14 @@ export default function House() {
     const hit = ray.intersectObjects(hitMeshes, false)[0];
     const door = hit?.object.userData.door as Door | undefined;
     const drw = hit?.object.userData.drawer as Drawer | undefined;
-    const looked = door ?? drw;
+    const st = stool.current;
+    const onStool = !!hit?.object.userData.stool;
+    st.mid.copy(c.stool.position).setY(0.55);
+    const looked = st.held || onStool ? st : door ?? drw;
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.target === door.closed && door.pending === undefined);
-    game.hintText = drw && drw.target ? "Fermer" : "Ouvrir";
+    if (st.held || onStool) game.hint = game.locked;
+    game.hintText = st.held ? "Lâcher" : onStool ? "Attraper" : drw && drw.target ? "Fermer" : "Ouvrir";
     game.hintOff = !!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1);
     if (game.hint && looked) {
       game.hintPos.copy(looked.mid).project(camera);
@@ -163,7 +179,17 @@ export default function House() {
     }
     if (game.interact) {
       game.interact = false;
-      if (drw && free && !game.hintOff) {
+      if (st.held) {
+        st.held = false;
+        game.grab = false;
+        st.meshes.forEach((o) => (o.userData.held = false));
+      } else if (onStool && free) {
+        st.held = true;
+        st.meshes.forEach((o) => (o.userData.held = true));
+        const yaw = Math.atan2(-dir.x, -dir.z);
+        st.dist = THREE.MathUtils.clamp(flat(c.stool.position), 0.45, 0.7);
+        st.ang = c.stool.rotation.y - yaw;
+      } else if (drw && free && !game.hintOff) {
         game.pull = false;
         game.push.set(0, 0, 0);
         game.busyDur = 1500;
@@ -220,6 +246,17 @@ export default function House() {
       if (performance.now() > game.busy) { a.levers.forEach((l) => (l.rotation.z = 0)); active.current = null; }
     }
 
+    if (st.held) {
+      game.grab = true;
+      const yaw = Math.atan2(-dir.x, -dir.z);
+      const k = 1 - Math.exp(-delta * 10);
+      c.stool.position.x += (feet.x - Math.sin(yaw) * st.dist - c.stool.position.x) * k;
+      c.stool.position.z += (feet.z - Math.cos(yaw) * st.dist - c.stool.position.z) * k;
+      c.stool.rotation.y += wrap(yaw + st.ang - c.stool.rotation.y) * k;
+      c.stool.updateMatrixWorld(true);
+      st.idx.forEach((i) => game.boxes[i].setFromObject(game.colliders[i]));
+      gl.shadowMap.needsUpdate = true;
+    }
     const ad = activeDrawer.current;
     if (ad) {
       if (ad.at !== undefined && now >= ad.at) { ad.target = ad.target ? 0 : 1; ad.at = undefined; }

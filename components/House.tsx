@@ -142,7 +142,8 @@ export default function House() {
           const nx = Math.sin(d.closed), nz = Math.cos(d.closed);
           const side = Math.sign((feet.x - h.x) * nx + (feet.z - h.z) * nz) || 1;
           const swing = Math.sign(Math.cos(d.open) * nx - Math.sin(d.open) * nz);
-          game.push.set(-nx * side, 0, -nz * side).multiplyScalar(swing === side ? -1 : 1);
+          game.pull = swing === side;
+          game.push.set(-nx * side, 0, -nz * side).multiplyScalar(game.pull ? -1 : 1);
           d.lever = d.levers[side > 0 ? 1 : 0];
           d.lever.localToWorld(game.handle.set(-0.07, 0, (side > 0 ? 1 : -1) * 0.052));
           game.stand.set(game.handle.x + nx * side * 0.3 - Math.cos(d.closed) * 0.12, feet.y, game.handle.z + nz * side * 0.3 + Math.sin(d.closed) * 0.12);

@@ -237,10 +237,11 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const r = raise.current;
     if (mesh.current) mesh.current.visible = r > 0.01;
     if (r <= 0.01) return;
-    lerpPose(cur[0], door && (dp < 0.15 || dp > 0.82) ? POSES.open : door ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
+    lerpPose(cur[0], door && (dp < 0.15 || dp > (game.pull ? 0.36 : 0.82)) ? POSES.open : door ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
     const S = THREE.MathUtils.smoothstep;
-    const reach = door ? S(dp, 0, 0.14) * (1 - S(dp, 0.82, 0.95)) : 0;
-    const hold = door ? S(dp, 0.15, 0.19) * (1 - S(dp, 0.8, 0.88)) : 0;
+    const rel = game.pull ? 0.36 : 0.82;
+    const reach = door ? S(dp, 0, 0.14) * (1 - S(dp, rel, rel + 0.13)) : 0;
+    const hold = door ? S(dp, 0.15, 0.19) * (1 - S(dp, rel - 0.02, rel + 0.06)) : 0;
     const kc = camera.worldToLocal(knob.current.copy(game.handle));
     const kt = kc.multiplyScalar(10).add(GRIP);
     const ks = 1 - Math.exp(-dt * 6);

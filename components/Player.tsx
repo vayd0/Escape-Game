@@ -114,7 +114,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     let wz = fwdZ * iz + fwdX * ix;
     const len = Math.hypot(wx, wz);
     const busy = game.approach || performance.now() < game.busy;
-    if (busy) {
+    if (busy && (game.approach || !game.pull || (performance.now() - game.busyStart) / 3000 < 0.3)) {
       const ty = Math.atan2(-(game.handle.x - s.feet.x), -(game.handle.z - s.feet.z));
       const tp = Math.atan2(game.handle.y - s.eyeY, Math.hypot(game.handle.x - s.feet.x, game.handle.z - s.feet.z));
       const kk = 1 - Math.exp(-dt * 6);
@@ -126,7 +126,8 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     if (len > 0) { wx /= len; wz /= len; }
     let spd = speed;
     const ph = (performance.now() - game.busyStart) / 3000;
-    if (busy && !game.approach && ph > 0.3 && ph < 0.8) { wx = game.push.x; wz = game.push.z; spd = 0.45 * Math.sin(((ph - 0.3) / 0.5) * Math.PI); }
+    const p0 = 0.3, p1 = game.pull ? 0.5 : 0.8;
+    if (busy && !game.approach && ph > p0 && ph < p1) { wx = game.push.x; wz = game.push.z; spd = (game.pull ? 0.35 : 0.45) * Math.sin(((ph - p0) / (p1 - p0)) * Math.PI); }
     if (game.approach) {
       const ax = game.stand.x - s.feet.x, az = game.stand.z - s.feet.z, al = Math.hypot(ax, az);
       if (al > 0.01) { wx = ax / al; wz = az / al; spd = Math.min(CHILD.walk, al * 6); }

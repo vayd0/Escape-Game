@@ -123,8 +123,8 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       s.euler.x += (tp - s.euler.x) * kk;
       camera.quaternion.setFromEuler(s.euler);
     }
-    game.crouch = s.pressed.has("KeyC") || s.pressed.has("ControlLeft");
-    game.tip = !game.crouch && s.pressed.has("KeyA");
+    game.crouch = game.holding || s.pressed.has("KeyC") || s.pressed.has("ControlLeft");
+    game.tip = !game.crouch && s.pressed.has("KeyQ");
     const speed = game.locked && len > 0 && !busy ? (game.crouch ? CHILD.walk * 0.5 : game.tip ? CHILD.walk * 0.6 : s.run ? CHILD.run : CHILD.walk) : 0;
     if (len > 0) { wx /= len; wz /= len; }
     let spd = speed;

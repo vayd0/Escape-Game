@@ -15,7 +15,7 @@ const VS = `in vec3 position; out vec2 vUv; void main(){ vUv = position.xy * 0.5
 const FS = `precision highp float;
 in vec2 vUv; out vec4 oCol;
 uniform vec2 uRes; uniform float uFov;
-uniform mat4 uW2L[2]; uniform vec4 uBound; uniform vec4 uArm;
+uniform mat4 uW2L[2]; uniform vec4 uBound; uniform vec4 uArm; uniform int uO;
 uniform vec4 uA[48]; uniform vec4 uB[48];
 uniform vec3 uSkin; uniform vec3 uSleeve; uniform vec3 uNail;
 const int N = ${N};
@@ -32,15 +32,18 @@ float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x 
 float vnoise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
   mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
-vec2 hand(vec3 q, int o){
- float bound = rcone(q, uArm.xyz * uArm.w, vec3(0.0, 0.0, -1.95), 0.8, 0.8);
+vec2 hand(vec3 q, int o, vec4 arm){
+ float bound = rcone(q, arm.xyz * arm.w, vec3(0.0, 0.0, -1.95), 0.8, 0.8);
  if (bound > 0.35) return vec2(bound, 0.0);
+ float hb = length(q - vec3(0.0, 0.0, -0.7)) - 1.1;
+ float d; float m = 0.0;
+ if (hb > 0.1) d = min(hb, seg(q, o + 23)); else {
  vec3 qf = vec3(q.x, q.y * 1.7, q.z);
  float palm = seg(qf, o + 0);
  palm = smin(palm, seg(qf, o + 1), 0.08); palm = smin(palm, seg(qf, o + 2), 0.08);
  palm /= 1.7;
  float th = seg(vec3(q.x, q.y * 1.4, q.z), o + 3) / 1.4;
- float d = smin(palm, th, 0.08);
+ d = smin(palm, th, 0.08);
  for (int f = 0; f < 4; f++) {
   int b = o + 4 + f * 3;
   float fd = seg(q, b); fd = smin(fd, seg(q, b + 1), 0.02); fd = smin(fd, seg(q, b + 2), 0.018);
@@ -49,18 +52,18 @@ vec2 hand(vec3 q, int o){
  float tb = smin(seg(q, o + 16), seg(q, o + 17), 0.025);
  d = smin(d, tb, 0.05);
  d = smin(d, seg(q, o + 23), 0.1);
- float m = 0.0;
  for (int n = 0; n < 5; n++) { float dn = seg(q, o + 18 + n); if (dn < d + 0.0035) m = 1.0; d = min(d, dn + 0.0005); }
- float sl = rcone(q, uArm.xyz * 0.28 + vec3(0.0, -0.02, 0.0), uArm.xyz * uArm.w, 0.31, 0.5);
- float az = dot(q, uArm.xyz);
- vec3 au = normalize(cross(uArm.xyz, vec3(0.0, 1.0, 0.0))); vec3 av = cross(uArm.xyz, au);
+ }
+ float sl = rcone(q, arm.xyz * 0.28 + vec3(0.0, -0.02, 0.0), arm.xyz * arm.w, 0.31, 0.5);
+ float az = dot(q, arm.xyz);
+ vec3 au = normalize(cross(arm.xyz, vec3(0.0, 1.0, 0.0))); vec3 av = cross(arm.xyz, au);
  float ang = atan(dot(q, av), dot(q, au)); float rib = smoothstep(0.6, 0.28, az) * 0.012 * sin(ang * 30.0);
  sl += rib + 0.006 * vnoise(q * 30.0) + 0.02 * smoothstep(1.0, 2.6, az) * sin(az * 4.0 + ang * 2.0);
  if (sl < d) return vec2(sl, 2.0);
  return vec2(d, m);
 }
 vec2 map(vec3 p){
- return hand((uW2L[0] * vec4(p, 1.0)).xyz, 0);
+ return hand((uW2L[0] * vec4(p, 1.0)).xyz, uO, uArm);
 }
 vec3 nrm(vec3 p){ const vec2 k = vec2(1.0, -1.0); float e = 0.0015;
  return normalize(k.xyy * map(p + k.xyy * e).x + k.yyx * map(p + k.yyx * e).x + k.yxy * map(p + k.yxy * e).x + k.xxx * map(p + k.xxx * e).x); }
@@ -194,12 +197,14 @@ const srgb = (hex: string) => new THREE.Vector3(...[1, 3, 5].map((i) => Math.pow
 export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?: string; sleeve?: string }) {
   const size = useThree((s) => s.size);
   const mesh = useRef<THREE.Mesh>(null);
+  const mesh2 = useRef<THREE.Mesh>(null);
   const raise = useRef(0);
   const holdUntil = useRef(0);
   const camera = useThree((s) => s.camera);
   const knob = useRef(new THREE.Vector3());
+  const hs = useRef(0);
 
-  const { material, A, B, W, cur, sm } = useMemo(() => {
+  const { material, material2, W2, A, B, W, cur, sm } = useMemo(() => {
     const A = new Float32Array(48 * 4);
     const B = new Float32Array(48 * 4);
     const W = new Float32Array(32);
@@ -216,6 +221,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
         uFov: { value: 1.0 },
         uW2L: { value: W },
         uArm: { value: new THREE.Vector4(0, 0, 1, 3) },
+        uO: { value: 0 },
         uBound: { value: new THREE.Vector4(0, 0, -2, 2.6) },
         uA: { value: A },
         uB: { value: B },
@@ -224,7 +230,13 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
         uNail: { value: srgb("#ffe3dc") },
       },
     });
-    return { material, A, B, W, cur: [clonePose(POSES.rest), clonePose(POSES.rest)], sm: [0, 0] };
+    const material2 = material.clone();
+    const W2 = new Float32Array(32);
+    material2.uniforms.uA.value = A;
+    material2.uniforms.uB.value = B;
+    material2.uniforms.uW2L.value = W2;
+    material2.uniforms.uO.value = N;
+    return { material, material2, W2, A, B, W, cur: [clonePose(POSES.rest), clonePose(POSES.rest)], sm: [0, 0] };
   }, [skin, sleeve]);
 
   useFrame((state, delta) => {
@@ -234,16 +246,20 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     if (game.grab) holdUntil.current = t + 0.7;
     const dp = (performance.now() - game.busyStart) / game.busyDur;
     const door = dp >= 0 && dp < 1;
-    const up = door || game.grab || t < holdUntil.current || performance.now() - game.poke < 700;
+    hs.current += ((game.holding ? 1 : 0) - hs.current) * (1 - Math.exp(-dt * 8));
+    const two = hs.current;
+    const up = door || game.holding || game.grab || t < holdUntil.current || performance.now() - game.poke < 700;
     raise.current += ((up ? 1 : 0) - raise.current) * (1 - Math.exp(-dt * (up ? 10 : 4)));
     const r = raise.current;
     if (mesh.current) mesh.current.visible = r > 0.01;
+    if (mesh2.current) mesh2.current.visible = r > 0.01 && two > 0.01;
     if (r <= 0.01) return;
-    lerpPose(cur[0], door && (dp < 0.15 || dp > game.rel) ? POSES.open : door ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
+    lerpPose(cur[1], game.holding ? POSES.hold : POSES.rest, k);
+    lerpPose(cur[0], door && (dp < 0.15 || dp > game.rel) ? POSES.open : door || game.holding ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
     const S = THREE.MathUtils.smoothstep;
     const rel = game.rel;
     const reach = door ? S(dp, 0, 0.14) * (1 - S(dp, rel, rel + 0.13)) : 0;
-    const hold = door ? S(dp, 0.15, 0.19) * (1 - S(dp, rel - 0.02, rel + 0.06)) : 0;
+    const hold = Math.max(door ? S(dp, 0.15, 0.19) * (1 - S(dp, rel - 0.02, rel + 0.06)) : 0, two);
     const kc = camera.worldToLocal(knob.current.copy(game.handle));
     const kt = kc.multiplyScalar(10).add(GRIP);
     const ks = 1 - Math.exp(-dt * 6);
@@ -270,13 +286,32 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     B.set([lx, ly, lz, 0.32], 23 * 4);
     const half = Math.hypot(hp[0] - SHOULDER[0], hp[1] - SHOULDER[1], hp[2] - SHOULDER[2]) / 2;
     material.uniforms.uBound.value.set((hp[0] + SHOULDER[0]) / 2, (hp[1] + SHOULDER[1]) / 2, (hp[2] + SHOULDER[2]) / 2, half + 1.2);
-    place(W, 16, [-0.75, -6, -2.0], 0, 0, 0, true);
+    if (two > 0.01) {
+      const kl = camera.worldToLocal(knob.current.copy(game.gripL)).multiplyScalar(10);
+      const hl: V3 = [-1.0 + (kl.x - 0.2 + 1.0) * two, -4.5 + (kl.y - 0.25 + 4.5) * two, -2.1 + (kl.z + 0.3 + 2.1) * two];
+      place(W2, 0, hl, -0.25 + 0.1 * two, 0.85 - 0.4 * two, -0.3 + 0.2 * two, true);
+      const S2: V3 = [-SHOULDER[0], SHOULDER[1], SHOULDER[2]];
+      const mx = W2[0] * S2[0] + W2[4] * S2[1] + W2[8] * S2[2] + W2[12];
+      const my = W2[1] * S2[0] + W2[5] * S2[1] + W2[9] * S2[2] + W2[13];
+      const mz = W2[2] * S2[0] + W2[6] * S2[1] + W2[10] * S2[2] + W2[14];
+      const ml = Math.hypot(mx, my, mz);
+      material2.uniforms.uArm.value.set(mx / ml, my / ml, mz / ml, ml);
+      B.set([mx, my, mz, 0.32], (N + 23) * 4);
+      const h2 = Math.hypot(hl[0] - S2[0], hl[1] - S2[1], hl[2] - S2[2]) / 2;
+      material2.uniforms.uBound.value.set((hl[0] + S2[0]) / 2, (hl[1] + S2[1]) / 2, (hl[2] + S2[2]) / 2, h2 + 1.2);
+      material2.uniforms.uRes.value.set(size.width, size.height);
+    }
     material.uniforms.uRes.value.set(size.width, size.height);
   });
 
   return (
+    <>
     <mesh ref={mesh} visible={false} frustumCulled={false} renderOrder={1000} material={material}>
       <planeGeometry args={[2, 2]} />
     </mesh>
+    <mesh ref={mesh2} visible={false} frustumCulled={false} renderOrder={1001} material={material2}>
+      <planeGeometry args={[2, 2]} />
+    </mesh>
+    </>
   );
 }

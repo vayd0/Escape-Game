@@ -36,6 +36,8 @@ export const game = {
   hintOff: false,
   tip: false,
   crouch: false,
+  holding: false,
+  gripL: new Vector3(),
   hintPos: new Vector3(),
   hintTilt: [0, 0],
 };

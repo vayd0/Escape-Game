@@ -72,7 +72,7 @@ export default function House() {
   const ctx = useRef<HouseCtx | null>(null);
   const active = useRef<Door | null>(null);
   const activeDrawer = useRef<Drawer | null>(null);
-  const stool = useRef({ held: false, idx: [] as number[], meshes: [] as THREE.Object3D[], dist: 0.5, ang: 0, mid: new THREE.Vector3(), closed: 0 });
+  const stool = useRef({ pending: 0, box: new THREE.Box3(), held: false, idx: [] as number[], meshes: [] as THREE.Object3D[], dist: 0.5, ang: 0, mid: new THREE.Vector3(), closed: 0 });
   const waiting = useRef<{ d: Door; since: number } | null>(null);
   const tools = useRef({ ray: new THREE.Raycaster(), dir: new THREE.Vector3(), doorMeshes: [] as THREE.Object3D[], hitMeshes: [] as THREE.Object3D[] });
 
@@ -181,14 +181,17 @@ export default function House() {
       game.interact = false;
       if (st.held) {
         st.held = false;
-        game.grab = false;
-        st.meshes.forEach((o) => (o.userData.held = false));
-      } else if (onStool && free) {
-        st.held = true;
-        st.meshes.forEach((o) => (o.userData.held = true));
-        const yaw = Math.atan2(-dir.x, -dir.z);
-        st.dist = THREE.MathUtils.clamp(flat(c.stool.position), 0.45, 0.7);
-        st.ang = c.stool.rotation.y - yaw;
+        game.holding = false;
+        st.meshes.forEach((o) => { o.userData.held = false; o.castShadow = true; });
+        gl.shadowMap.needsUpdate = true;
+      } else if (onStool && free && !st.pending) {
+        const sp = c.stool.position, r = c.stool.rotation.y;
+        const side = Math.round(wrap(Math.atan2(feet.x - sp.x, feet.z - sp.z) - r) / (Math.PI / 2)) * (Math.PI / 2);
+        st.ang = -side;
+        game.stand.set(sp.x + Math.sin(r + side) * 0.4, feet.y, sp.z + Math.cos(r + side) * 0.4);
+        game.handle.set(sp.x, 0.4, sp.z);
+        game.approach = true;
+        st.pending = now;
       } else if (drw && free && !game.hintOff) {
         game.pull = false;
         game.push.set(0, 0, 0);
@@ -246,16 +249,39 @@ export default function House() {
       if (performance.now() > game.busy) { a.levers.forEach((l) => (l.rotation.z = 0)); active.current = null; }
     }
 
+    if (st.pending && (flat(game.stand) < 0.05 || now - st.pending > 2)) {
+      st.pending = 0;
+      game.approach = false;
+      st.held = true;
+      st.dist = 0.4;
+      game.holding = true;
+      st.meshes.forEach((o) => { o.userData.held = true; o.castShadow = false; });
+      gl.shadowMap.needsUpdate = true;
+    }
     if (st.held) {
-      game.grab = true;
       const yaw = Math.atan2(-dir.x, -dir.z);
       const k = 1 - Math.exp(-delta * 10);
-      c.stool.position.x += (feet.x - Math.sin(yaw) * st.dist - c.stool.position.x) * k;
-      c.stool.position.z += (feet.z - Math.cos(yaw) * st.dist - c.stool.position.z) * k;
-      c.stool.rotation.y += wrap(yaw + st.ang - c.stool.rotation.y) * k;
+      const ox = c.stool.position.x, oz = c.stool.position.z, oy = c.stool.rotation.y;
+      c.stool.position.x += (feet.x - Math.sin(yaw) * st.dist - ox) * k;
+      c.stool.position.z += (feet.z - Math.cos(yaw) * st.dist - oz) * k;
+      c.stool.rotation.y += wrap(yaw + st.ang - oy) * k;
       c.stool.updateMatrixWorld(true);
+      st.box.setFromObject(c.stool);
+      st.box.min.y = 0.12;
+      st.box.expandByScalar(-0.01);
+      const hitIdx = game.boxes.findIndex((b, i) => b.max.y > 0.12 && !st.idx.includes(i) && b.intersectsBox(st.box));
+      const blockedStool = hitIdx >= 0;
+      if (blockedStool) {
+        c.stool.position.x = ox;
+        c.stool.position.z = oz;
+        c.stool.rotation.y = oy;
+        c.stool.updateMatrixWorld(true);
+      }
+      st.meshes.forEach((o) => (o.userData.held = !blockedStool));
+      const sp = c.stool.position, rx = Math.cos(yaw), rz = -Math.sin(yaw), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      game.handle.set(sp.x - fx * 0.02 + rx * 0.17, 0.47, sp.z - fz * 0.02 + rz * 0.17);
+      game.gripL.set(sp.x - fx * 0.02 - rx * 0.17, 0.47, sp.z - fz * 0.02 - rz * 0.17);
       st.idx.forEach((i) => game.boxes[i].setFromObject(game.colliders[i]));
-      gl.shadowMap.needsUpdate = true;
     }
     const ad = activeDrawer.current;
     if (ad) {

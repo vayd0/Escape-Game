@@ -18,7 +18,13 @@ function Hint() {
   useEffect(() => {
     let id = 0;
     const tick = () => {
-      el.current!.style.opacity = game.hint ? "1" : "0";
+      const s = el.current!.style;
+      s.opacity = game.hint ? "1" : "0";
+      if (game.hint) {
+        s.left = `${(game.hintPos.x + 1) * 50}%`;
+        s.top = `${(1 - game.hintPos.y) * 50}%`;
+        s.transform = `translate(-50%, -50%) perspective(400px) rotateY(${game.hintTilt[0]}rad) rotateX(${game.hintTilt[1]}rad)`;
+      }
       id = requestAnimationFrame(tick);
     };
     tick();

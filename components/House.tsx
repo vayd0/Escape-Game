@@ -132,6 +132,13 @@ export default function House() {
     const hit = ray.intersectObjects(doorMeshes, false)[0];
     const looked = hit?.object.userData.door as Door | undefined;
     game.hint = game.locked && !!looked && looked.target === looked.closed && looked.pending === undefined && !game.approach && performance.now() > game.busy;
+    if (game.hint && looked) {
+      game.hintPos.copy(looked.mid).project(camera);
+      const nx = Math.sin(looked.closed), nz = Math.cos(looked.closed);
+      const s = Math.sign((feet.x - looked.mid.x) * nx + (feet.z - looked.mid.z) * nz) || 1;
+      game.hintTilt[0] = Math.atan2(dir.x * nz - dir.z * nx, -(dir.x * nx + dir.z * nz)) * s * 0.18;
+      game.hintTilt[1] = dir.y * 0.18;
+    }
     if (game.interact) {
       game.interact = false;
       const d = looked;

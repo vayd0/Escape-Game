@@ -12,9 +12,16 @@ const H = Math.PI / 2;
 const m = (id: string) => `/models/${id}/${id}_1k.gltf`;
 const hidden = new THREE.MeshBasicMaterial({ visible: false });
 
-type Item = { id: string; at: [number, number]; y?: number; r?: number; s?: number; solid?: boolean; tint?: number };
+type Item = { id: string; at: [number, number]; y?: number; r?: number; s?: number; solid?: boolean; tint?: number; plain?: boolean };
 
 const ITEMS: Item[] = [
+  { id: "sofa_02", at: [600, 321], r: -H, s: 1.3, tint: 0x8a7260, plain: true },
+  ...[267, 308, 349].flatMap((y): Item[] => [
+    { id: "dining_chair_02", at: [727, y], r: H, tint: 0xd9d1c4, plain: true },
+    { id: "dining_chair_02", at: [843, y], r: -H, tint: 0xd9d1c4, plain: true },
+  ]),
+  { id: "dining_chair_02", at: [785, 225], tint: 0xd9d1c4, plain: true },
+  { id: "dining_chair_02", at: [785, 391], r: Math.PI, tint: 0xd9d1c4, plain: true },
   { id: "coffee_table_round_01", at: [500, 321], s: 0.85 },
   { id: "modern_ceiling_lamp_01", at: [785, 308], y: 2.4 - 1.173, solid: false },
   ...[460, 520, 580].map((x): Item => ({ id: "bar_chair_round_01", at: [x, 440], tint: 0x3a3836 })),
@@ -23,7 +30,7 @@ const ITEMS: Item[] = [
   { id: "rubber_duck_toy", at: [210, 462], y: 0.56, r: 0.6, s: 0.4, solid: false },
 ];
 
-function Model({ id, at, y = FLOOR, r = 0, s = 1, solid = true, tint }: Item) {
+function Model({ id, at, y = FLOOR, r = 0, s = 1, solid = true, tint, plain }: Item) {
   const { gl, scene: root } = useThree();
   const { scene } = useGLTF(m(id));
   const obj = useMemo(() => {
@@ -35,10 +42,11 @@ function Model({ id, at, y = FLOOR, r = 0, s = 1, solid = true, tint }: Item) {
       if (tint == null) return;
       const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
       mat.color.set(tint);
+      if (plain) { mat.map = null; mat.normalScale.setScalar(0.35); mat.roughness = 0.9; }
       mesh.material = mat;
     });
     return o;
-  }, [scene, tint]);
+  }, [scene, tint, plain]);
 
   useLayoutEffect(() => {
     gl.shadowMap.needsUpdate = true;

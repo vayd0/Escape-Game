@@ -15,7 +15,7 @@ const VS = `in vec3 position; out vec2 vUv; void main(){ vUv = position.xy * 0.5
 const FS = `precision highp float;
 in vec2 vUv; out vec4 oCol;
 uniform vec2 uRes; uniform float uFov;
-uniform mat4 uW2L[2]; uniform vec4 uBound;
+uniform mat4 uW2L[2]; uniform vec4 uBound; uniform vec3 uArm;
 uniform vec4 uA[48]; uniform vec4 uB[48];
 uniform vec3 uSkin; uniform vec3 uSleeve; uniform vec3 uNail;
 const int N = ${N};
@@ -33,7 +33,7 @@ float vnoise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2
  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
   mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
 vec2 hand(vec3 q, int o){
- float bound = rcone(q, vec3(0.0, 0.0, 2.6), vec3(0.0, 0.0, -1.95), 0.8, 0.8);
+ float bound = rcone(q, uArm * 2.6, vec3(0.0, 0.0, -1.95), 0.8, 0.8);
  if (bound > 0.35) return vec2(bound, 0.0);
  vec3 qf = vec3(q.x, q.y * 1.7, q.z);
  float palm = seg(qf, o + 0);
@@ -51,9 +51,10 @@ vec2 hand(vec3 q, int o){
  d = smin(d, seg(q, o + 23), 0.1);
  float m = 0.0;
  for (int n = 0; n < 5; n++) { float dn = seg(q, o + 18 + n); if (dn < d + 0.0035) m = 1.0; d = min(d, dn + 0.0005); }
- float sl = rcone(q, vec3(0.0, -0.02, 0.28), vec3(0.0, -0.04, 2.9), 0.31, 0.46);
- float ang = atan(q.y, q.x); float rib = smoothstep(0.6, 0.28, q.z) * 0.012 * sin(ang * 30.0);
- sl += rib + 0.006 * vnoise(q * 30.0) + 0.02 * smoothstep(1.0, 2.6, q.z) * sin(q.z * 4.0 + ang * 2.0);
+ float sl = rcone(q, uArm * 0.28 + vec3(0.0, -0.02, 0.0), uArm * 2.9 + vec3(0.0, -0.04, 0.0), 0.31, 0.46);
+ float az = dot(q, uArm);
+ float ang = atan(q.y, q.x); float rib = smoothstep(0.6, 0.28, az) * 0.012 * sin(ang * 30.0);
+ sl += rib + 0.006 * vnoise(q * 30.0) + 0.02 * smoothstep(1.0, 2.6, az) * sin(az * 4.0 + ang * 2.0);
  if (sl < d) return vec2(sl, 2.0);
  return vec2(d, m);
 }
@@ -212,6 +213,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
         uRes: { value: new THREE.Vector2(1, 1) },
         uFov: { value: 1.0 },
         uW2L: { value: W },
+        uArm: { value: new THREE.Vector3(0, 0, 1) },
         uBound: { value: new THREE.Vector4(0, 0, -2, 2.6) },
         uA: { value: A },
         uB: { value: B },
@@ -257,6 +259,8 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const hp: V3 = [1.4 * (0.72 - sm[0] * 0.12 + sway + bx), 1.4 * (-2.6 + ease * 1.62 + sm[1] * 0.08 + by), 1.4 * (-2.1 - ease * 0.15)];
     const gw = Math.max(reach, hold);
     hp[0] += (kt.x - hp[0]) * gw; hp[1] += (kt.y - hp[1]) * gw; hp[2] += (kt.z - hp[2]) * gw;
+    const arm = material.uniforms.uArm.value.set(0.6 * gw, -0.35 * gw, 1).normalize();
+    B.set([arm.x * 2, arm.y * 2 - 0.03, arm.z * 2, 0.29], 23 * 4);
     place(W, 0, hp, -0.25 - sm[0] * 0.08 + 0.1 * gw, 0.85 - 0.4 * gw, -0.3 + sway + 0.2 * gw, false);
     material.uniforms.uBound.value.set(hp[0], hp[1], hp[2], 2.6);
     place(W, 16, [-0.75, -6, -2.0], 0, 0, 0, true);

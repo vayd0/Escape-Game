@@ -1,0 +1,256 @@
+"use client";
+
+import { useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { game } from "@/lib/game";
+
+type V3 = [number, number, number];
+type Pose = { f: number[][]; t: number[]; spread: number };
+
+const N = 24;
+
+const VS = `in vec3 position; out vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+const FS = `precision highp float;
+in vec2 vUv; out vec4 oCol;
+uniform vec2 uRes; uniform float uFov;
+uniform mat4 uW2L[2];
+uniform vec4 uA[48]; uniform vec4 uB[48];
+uniform vec3 uSkin; uniform vec3 uSleeve; uniform vec3 uNail;
+const int N = ${N};
+float smin(float a, float b, float k){ float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+float rcone(vec3 p, vec3 a, vec3 b, float r1, float r2){
+ vec3 ba = b - a; float l2 = dot(ba, ba); float rr = r1 - r2; float a2 = l2 - rr * rr; float il2 = 1.0 / l2;
+ vec3 pa = p - a; float y = dot(pa, ba); float z = y - l2; vec3 xv = pa * l2 - ba * y; float x2 = dot(xv, xv);
+ float y2 = y * y * l2; float z2 = z * z * l2; float k = sign(rr) * rr * rr * x2;
+ if (sign(z) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - r2;
+ if (sign(y) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - r1;
+ return (sqrt(x2 * a2 * il2) + y * rr) * il2 - r1; }
+float seg(vec3 q, int i){ return rcone(q, uA[i].xyz, uB[i].xyz, uA[i].w, uB[i].w); }
+float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vnoise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+ return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+  mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+vec2 hand(vec3 q, int o){
+ float bound = rcone(q, vec3(0.0, 0.0, 2.6), vec3(0.0, 0.0, -1.95), 0.8, 0.8);
+ if (bound > 0.35) return vec2(bound, 0.0);
+ vec3 qf = vec3(q.x, q.y * 1.7, q.z);
+ float palm = seg(qf, o + 0);
+ palm = smin(palm, seg(qf, o + 1), 0.08); palm = smin(palm, seg(qf, o + 2), 0.08);
+ palm /= 1.7;
+ float th = seg(vec3(q.x, q.y * 1.4, q.z), o + 3) / 1.4;
+ float d = smin(palm, th, 0.08);
+ for (int f = 0; f < 4; f++) {
+  int b = o + 4 + f * 3;
+  float fd = seg(q, b); fd = smin(fd, seg(q, b + 1), 0.02); fd = smin(fd, seg(q, b + 2), 0.018);
+  d = smin(d, fd, 0.035);
+ }
+ float tb = smin(seg(q, o + 16), seg(q, o + 17), 0.025);
+ d = smin(d, tb, 0.05);
+ d = smin(d, seg(q, o + 23), 0.1);
+ float m = 0.0;
+ for (int n = 0; n < 5; n++) { float dn = seg(q, o + 18 + n); if (dn < d + 0.0035) m = 1.0; d = min(d, dn + 0.0005); }
+ float sl = rcone(q, vec3(0.0, -0.02, 0.28), vec3(0.0, -0.04, 2.9), 0.31, 0.46);
+ float ang = atan(q.y, q.x); float rib = smoothstep(0.6, 0.28, q.z) * 0.012 * sin(ang * 30.0);
+ sl += rib + 0.006 * vnoise(q * 30.0) + 0.02 * smoothstep(1.0, 2.6, q.z) * sin(q.z * 4.0 + ang * 2.0);
+ if (sl < d) return vec2(sl, 2.0);
+ return vec2(d, m);
+}
+vec2 map(vec3 p){
+ vec2 r = hand((uW2L[0] * vec4(p, 1.0)).xyz, 0);
+ vec2 l = hand((uW2L[1] * vec4(p, 1.0)).xyz, N);
+ return r.x < l.x ? r : l;
+}
+vec3 nrm(vec3 p){ const vec2 k = vec2(1.0, -1.0); float e = 0.0015;
+ return normalize(k.xyy * map(p + k.xyy * e).x + k.yyx * map(p + k.yyx * e).x + k.yxy * map(p + k.yxy * e).x + k.xxx * map(p + k.xxx * e).x); }
+float shadow(vec3 ro, vec3 rd){ float res = 1.0; float t = 0.02; for (int i = 0; i < 14; i++) { float h = map(ro + rd * t).x; res = min(res, 10.0 * h / t); t += clamp(h, 0.02, 0.25); if (res < 0.01 || t > 3.0) break; } return clamp(res, 0.0, 1.0); }
+float ao(vec3 p, vec3 n){ float o = 0.0, s = 1.0; for (int i = 1; i <= 5; i++) { float h = 0.02 + 0.06 * float(i); o += (h - map(p + n * h).x) * s; s *= 0.7; } return clamp(1.0 - 2.2 * o, 0.0, 1.0); }
+void main(){
+ vec2 p = (vUv * 2.0 - 1.0) * vec2(uRes.x / uRes.y, 1.0);
+ vec3 ro = vec3(0.0); vec3 rd = normalize(vec3(p * tan(uFov * 0.5), -1.0));
+ float t = 0.5; vec2 h = vec2(0.0); bool hit = false;
+ for (int i = 0; i < 80; i++) { h = map(ro + rd * t); if (h.x < 0.0006 * t) { hit = true; break; } t += h.x; if (t > 7.0) break; }
+ if (!hit) discard;
+ vec3 pos = ro + rd * t; vec3 n = nrm(pos); vec3 v = -rd;
+ vec3 L = normalize(vec3(-0.55, 0.75, 0.35));
+ vec3 keyC = vec3(1.0, 0.86, 0.68) * 1.7;
+ float ndl = dot(n, L); float sh = shadow(pos + n * 0.004, L); float occ = ao(pos, n);
+ vec3 alb = h.y < 0.5 ? uSkin : (h.y < 1.5 ? uNail : uSleeve);
+ if (h.y > 1.5) { alb *= 0.85 + 0.25 * vnoise(pos * 60.0); }
+ float rough = h.y < 0.5 ? 0.42 : (h.y < 1.5 ? 0.18 : 0.85);
+ float wrapK = h.y < 1.5 ? 0.55 : 0.25;
+ float diff = max(ndl, 0.0) * sh;
+ float wrapL = clamp((ndl + wrapK) / (1.0 + wrapK), 0.0, 1.0) * mix(0.6, 1.0, sh);
+ vec3 sss = h.y < 1.5 ? alb * vec3(1.0, 0.32, 0.2) * (wrapL - diff) * 1.1 : vec3(0.0);
+ float thin = h.y < 0.5 ? 1.0 - clamp(-map(pos - n * 0.07).x / 0.07, 0.0, 1.0) : 0.0;
+ vec3 trans = alb * vec3(1.0, 0.35, 0.22) * thin * 0.35 * clamp(dot(-n, L) * 0.5 + 0.6, 0.0, 1.0);
+ vec3 sky = vec3(0.62, 0.74, 0.95) * (0.22 + 0.18 * n.y) * occ;
+ vec3 bounce = vec3(0.95, 0.62, 0.42) * clamp(-n.y * 0.5 + 0.35, 0.0, 1.0) * 0.45 * occ;
+ vec3 col = alb * (keyC * diff + sky + bounce) + sss * keyC * occ + trans * keyC;
+ vec3 hv = normalize(L + v); float sp = pow(max(dot(n, hv), 0.0), mix(160.0, 12.0, rough)) * (1.0 - rough) * 1.4;
+ float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+ col += keyC * sp * sh * (0.25 + fr);
+ col += vec3(1.0, 0.85, 0.7) * pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.22 * occ;
+ oCol = vec4(col * 0.85, 1.0);
+}`;
+
+const FING = [
+  { base: [-0.265, 0.03, -0.86] as V3, yaw: -0.09, len: [0.36, 0.22, 0.18], r: 0.088 },
+  { base: [-0.09, 0.04, -0.92] as V3, yaw: 0.0, len: [0.4, 0.25, 0.19], r: 0.09 },
+  { base: [0.095, 0.03, -0.89] as V3, yaw: 0.07, len: [0.37, 0.23, 0.18], r: 0.086 },
+  { base: [0.245, 0.0, -0.8] as V3, yaw: 0.16, len: [0.28, 0.17, 0.15], r: 0.076 },
+];
+
+const POSES: Record<string, Pose> = {
+  rest: { f: [[0.22, 0.32, 0.2], [0.28, 0.38, 0.24], [0.34, 0.44, 0.28], [0.42, 0.5, 0.32]], t: [0.1, 0.2, 0.2], spread: 1.0 },
+  grab: { f: [[1.3, 1.55, 1.0], [1.38, 1.6, 1.05], [1.45, 1.6, 1.05], [1.5, 1.6, 1.0]], t: [-0.15, 0.55, 0.5], spread: 0.55 },
+};
+
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sc = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
+const nz = (a: V3): V3 => {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const rot = (v: V3, k: V3, t: number): V3 => {
+  const c = Math.cos(t), s = Math.sin(t), d = k[0] * v[0] + k[1] * v[1] + k[2] * v[2], x = cross(k, v);
+  return [v[0] * c + x[0] * s + k[0] * d * (1 - c), v[1] * c + x[1] * s + k[1] * d * (1 - c), v[2] * c + x[2] * s + k[2] * d * (1 - c)];
+};
+
+const clonePose = (p: Pose): Pose => ({ f: p.f.map((r) => [...r]), t: [...p.t], spread: p.spread });
+
+const lerpPose = (c: Pose, target: Pose, k: number) => {
+  for (let f = 0; f < 4; f++) for (let j = 0; j < 3; j++) c.f[f][j] += (target.f[f][j] - c.f[f][j]) * k;
+  for (let q = 0; q < 3; q++) c.t[q] += (target.t[q] - c.t[q]) * k;
+  c.spread += (target.spread - c.spread) * k;
+};
+
+function rig(pose: Pose, A: Float32Array, B: Float32Array, o: number, time: number) {
+  const put = (i: number, a: V3, ra: number, b: V3, rb: number) => {
+    A.set([a[0], a[1], a[2], ra], (o + i) * 4);
+    B.set([b[0], b[1], b[2], rb], (o + i) * 4);
+  };
+  put(0, [0, 0, -0.06], 0.2, [0, 0.03, -0.66], 0.3);
+  put(1, [-0.11, 0, -0.24], 0.13, [-0.21, 0.02, -0.8], 0.13);
+  put(2, [0.1, 0, -0.24], 0.12, [0.19, 0, -0.74], 0.115);
+  put(3, [-0.12, -0.04, -0.2], 0.13, [-0.25, -0.05, -0.42], 0.12);
+  const up: V3 = [0, 1, 0];
+  for (let f = 0; f < 4; f++) {
+    const F = FING[f], yaw = F.yaw * pose.spread;
+    const d = nz([Math.sin(yaw), 0.05, -Math.cos(yaw)]);
+    const axis = nz(cross(up, d));
+    let p = F.base, r = F.r, acc = 0;
+    for (let j = 0; j < 3; j++) {
+      acc += pose.f[f][j] + Math.sin(time * 1.3 + f * 0.9 + j) * 0.04;
+      const dj = rot(d, axis, acc);
+      const q = add(p, sc(dj, F.len[j]));
+      const r2 = r * (j === 2 ? 0.86 : 0.93);
+      put(4 + f * 3 + j, p, r, q, r2);
+      if (j === 2) {
+        const dor = rot(up, axis, acc);
+        put(18 + f, add(add(q, sc(dj, -0.11)), sc(dor, r2 * 0.52)), r2 * 0.62, add(add(q, sc(dj, -0.015)), sc(dor, r2 * 0.42)), r2 * 0.6);
+      }
+      p = q;
+      r = r2;
+    }
+  }
+  const tb: V3 = [-0.24, -0.08, -0.2];
+  const td = rot(nz([-0.58, -0.16, -0.8]), [0, 1, 0], pose.t[0]);
+  const tax = nz(cross(td, nz([0.65, -0.55, -0.25])));
+  let tr = 0.112, tp = add(tb, sc(td, 0.16)), tacc = 0;
+  const tl = [0.27, 0.22];
+  for (let k = 0; k < 2; k++) {
+    tacc += pose.t[k + 1] + (k === 0 ? 0.1 : 0);
+    const dk = rot(td, tax, tacc);
+    const tq = add(tp, sc(dk, tl[k]));
+    const tr2 = tr * (k ? 0.8 : 0.86);
+    put(16 + k, k === 0 ? tb : tp, k === 0 ? 0.11 : tr, tq, tr2);
+    if (k === 1) {
+      let dorF = nz(cross(tax, dk));
+      if (dorF[1] < 0) dorF = sc(dorF, -1);
+      put(22, add(add(tq, sc(dk, -0.1)), sc(dorF, tr2 * 0.5)), tr2 * 0.6, add(add(tq, sc(dk, -0.02)), sc(dorF, tr2 * 0.42)), tr2 * 0.58);
+    }
+    tp = tq;
+    tr = tr2;
+  }
+  put(23, [0, -0.01, 0.02], 0.19, [0, -0.03, 2.0], 0.29);
+}
+
+function place(out: Float32Array, offset: number, pos: V3, yaw: number, pitch: number, roll: number, mirror: boolean) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+  const mm = (A: number[][], B: number[][]) => A.map((row) => [0, 1, 2].map((j) => row[0] * B[0][j] + row[1] * B[1][j] + row[2] * B[2][j]));
+  const R = mm(mm([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]], [[1, 0, 0], [0, cp, -sp], [0, sp, cp]]), [[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]]);
+  const M = [0, 1, 2].map((i) => [R[0][i], R[1][i], R[2][i]].map((v) => (i === 0 && mirror ? -v : v)));
+  const t = M.map((row) => -(row[0] * pos[0] + row[1] * pos[1] + row[2] * pos[2]));
+  out.set([M[0][0], M[1][0], M[2][0], 0, M[0][1], M[1][1], M[2][1], 0, M[0][2], M[1][2], M[2][2], 0, t[0], t[1], t[2], 1], offset);
+}
+
+const srgb = (hex: string) => new THREE.Vector3(...[1, 3, 5].map((i) => Math.pow(parseInt(hex.slice(i, i + 2), 16) / 255, 2.2)));
+
+export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?: string; sleeve?: string }) {
+  const size = useThree((s) => s.size);
+  const mesh = useRef<THREE.Mesh>(null);
+  const raise = useRef(0);
+  const holdUntil = useRef(0);
+
+  const { material, A, B, W, cur, sm } = useMemo(() => {
+    const A = new Float32Array(48 * 4);
+    const B = new Float32Array(48 * 4);
+    const W = new Float32Array(32);
+    const material = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      vertexShader: VS,
+      fragmentShader: FS,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      uniforms: {
+        uRes: { value: new THREE.Vector2(1, 1) },
+        uFov: { value: 1.0 },
+        uW2L: { value: W },
+        uA: { value: A },
+        uB: { value: B },
+        uSkin: { value: srgb(skin) },
+        uSleeve: { value: srgb(sleeve) },
+        uNail: { value: srgb("#ffe3dc") },
+      },
+    });
+    return { material, A, B, W, cur: [clonePose(POSES.rest), clonePose(POSES.rest)], sm: [0, 0] };
+  }, [skin, sleeve]);
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const t = state.clock.elapsedTime;
+    const k = 1 - Math.exp(-dt * 9);
+    if (game.grab) holdUntil.current = t + 0.7;
+    const up = game.grab || t < holdUntil.current || performance.now() - game.poke < 700;
+    raise.current += ((up ? 1 : 0) - raise.current) * (1 - Math.exp(-dt * (up ? 10 : 4)));
+    const r = raise.current;
+    if (mesh.current) mesh.current.visible = r > 0.01;
+    if (r <= 0.01) return;
+    lerpPose(cur[0], up ? POSES.grab : POSES.rest, k);
+    const ks = 1 - Math.exp(-dt * 6);
+    sm[0] += (game.look[0] - sm[0]) * ks;
+    sm[1] += (game.look[1] - sm[1]) * ks;
+
+    const walk = Math.min(game.speed / 2.6, 1);
+    const bx = Math.sin(game.bob) * 0.04 * walk;
+    const by = -Math.abs(Math.cos(game.bob)) * 0.05 * walk;
+    const sway = Math.sin(t * 0.8) * 0.015;
+    const ease = r * r * (3 - 2 * r);
+
+    rig(cur[0], A, B, 0, t);
+    rig(cur[1], A, B, N, t);
+    place(W, 0, [1.4 * (0.72 - sm[0] * 0.12 + sway + bx), 1.4 * (-2.6 + ease * 1.62 + sm[1] * 0.08 + by), 1.4 * (-2.1 - ease * 0.15)], -0.25 - sm[0] * 0.08, 0.85, -0.3 + sway, false);
+    place(W, 16, [-0.75, -6, -2.0], 0, 0, 0, true);
+    material.uniforms.uRes.value.set(size.width, size.height);
+  });
+
+  return (
+    <mesh ref={mesh} visible={false} frustumCulled={false} renderOrder={1000} material={material}>
+      <planeGeometry args={[2, 2]} />
+    </mesh>
+  );
+}

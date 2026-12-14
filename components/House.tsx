@@ -24,7 +24,7 @@ type Door = {
 
 type Drawer = { knob: THREE.Object3D; ang?: number; at?: number; group: THREE.Group; out?: THREE.Vector3; t: number; target: number; mid: THREE.Vector3; closed: number; idx: number[] };
 
-type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[] }; dispose: () => void };
+type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; dispose: () => void };
 
 function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
   const buckets = new Map<string, { mat: THREE.Material; mesh: THREE.Mesh; geos: THREE.BufferGeometry[] }>();
@@ -146,16 +146,24 @@ export default function House() {
     const c = ctx.current;
     if (!c) return;
     const now = state.clock.elapsedTime;
-    const blink = now % 3.4 < 0.13 ? 0.08 : 1;
-    c.kennel.eyes.forEach((e) => (e.scale.y = 0.075 * blink));
-    c.kennel.grr.forEach((g, i) => {
+    const kn = c.kennel, cam = kn.root.worldToLocal(tmpV.copy(state.camera.position));
+    kn.near += ((Math.hypot(cam.x, cam.z) < 2.6 ? 1 : 0) - kn.near) * Math.min(1, delta * 3);
+    const blink = now % 3.4 < 0.13 ? 0.08 : 1, squint = 0.7 + 0.3 * Math.abs(Math.sin(now * 1.3));
+    const lx = THREE.MathUtils.clamp(cam.x * 0.04, -0.035, 0.035), ly = THREE.MathUtils.clamp((cam.y - 0.3) * 0.03, -0.02, 0.03);
+    kn.eyes.forEach((e) => {
+      e.position.x += (e.userData.sd * 0.05 + lx - e.position.x) * Math.min(1, delta * 4);
+      e.position.y += (0.21 + ly - e.position.y) * Math.min(1, delta * 4);
+      e.scale.y = 0.09 * blink * squint;
+      (e.material as THREE.SpriteMaterial).opacity = kn.near;
+    });
+    kn.grr.forEach((g, i) => {
       const t = now / 2.6 + i / 4, p = t % 1, sd = Math.floor(t) * 4 + i, a = -0.9 + ((sd * 0.618) % 1) * 1.8;
       const out = 1 - (1 - p) ** 3, k = Math.min(p * 5, 1), pop = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
       const sh = Math.sin(now * 38 + i * 2) * 0.004 * (1 - p);
-      g.position.set(Math.sin(a) * 0.38 * out + sh, 0.38 + p * 0.42, -0.36 - Math.cos(a) * 0.3 * out);
+      g.position.set(Math.sin(a) * 0.38 * out + sh, 0.5 + p * 0.4, -0.36 - Math.cos(a) * 0.3 * out);
       g.scale.set(0.2 * pop, 0.1 * pop, 1);
       const m = g.material as THREE.SpriteMaterial;
-      m.opacity = p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35;
+      m.opacity = (p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35) * kn.near;
       m.rotation = Math.sin(now * 7 + i) * 0.15;
     });
     const { ray, dir, hitMeshes } = tools.current;

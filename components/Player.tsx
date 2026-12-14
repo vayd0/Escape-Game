@@ -13,7 +13,7 @@ const KEYS: Record<string, [number, number]> = {
   KeyD: [1, 0], ArrowRight: [1, 0],
 };
 
-const RAY_HEIGHTS = [0.5, 0.75, 1.0];
+const RAY_HEIGHTS = [0.4, 0.62, 0.85];
 
 export default function Player({ spawn = [0, 0.06, 0] as [number, number, number], yaw = 0 }) {
   const camera = useThree((s) => s.camera);

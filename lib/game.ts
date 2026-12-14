@@ -1,13 +1,13 @@
 import { Vector3, type Box3, type Object3D } from "three";
 
 export const CHILD = {
-  height: 1.12,
-  eye: 1.0,
-  radius: 0.18,
+  height: 0.95,
+  eye: 0.84,
+  radius: 0.16,
   walk: 1.4,
   run: 2.6,
   step: 0.3,
-  stride: 0.42,
+  stride: 0.36,
 };
 
 export const game = {

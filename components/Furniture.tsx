@@ -15,7 +15,7 @@ const hidden = new THREE.MeshBasicMaterial({ visible: false });
 type Item = { id: string; at: [number, number]; y?: number; r?: number; s?: number; solid?: boolean; tint?: number; plain?: boolean };
 
 const ITEMS: Item[] = [
-  { id: "sofa_02", at: [600, 321], r: -H, s: 1.3, tint: 0x8a7260, plain: true },
+  { id: "sofa_02", at: [598, 321], r: -H, s: 1.12, tint: 0x8a7260, plain: true },
   ...[267, 308, 349].flatMap((y): Item[] => [
     { id: "dining_chair_02", at: [727, y], r: H, tint: 0xd9d1c4, plain: true },
     { id: "dining_chair_02", at: [843, y], r: -H, tint: 0xd9d1c4, plain: true },

@@ -18,16 +18,13 @@ function Hint() {
   useEffect(() => {
     let id = 0;
     const tick = () => {
-      const s = el.current!.style;
-      s.opacity = game.hint ? "1" : "0";
-      s.left = `${(game.hintPos.x + 1) * 50}%`;
-      s.top = `${(1 - game.hintPos.y) * 50}%`;
+      el.current!.style.opacity = game.hint ? "1" : "0";
       id = requestAnimationFrame(tick);
     };
     tick();
     return () => cancelAnimationFrame(id);
   }, []);
-  return <div ref={el} className="hint"><kbd>E</kbd> Ouvrir</div>;
+  return <div ref={el} className="hint"><span>E</span>Ouvrir</div>;
 }
 
 export default function Game() {

@@ -27,16 +27,14 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float band = mix(q, l, 0.3);
   vec3 hue = c / max(l, 0.001);
   vec3 col = clamp(hue * band, 0.0, 1.2);
-  vec3 sepia = vec3(1.07, 0.95, 0.74) * band;
-  col = mix(col, sepia, 0.42);
-  col = mix(vec3(dot(col, vec3(0.333))), col, 1.15);
-  col = col * 0.92 + vec3(0.06, 0.045, 0.02);
+  col = mix(vec3(dot(col, vec3(0.333))), col, 1.45);
+  col = col * 0.95 + vec3(0.04, 0.03, 0.015);
 
   col = mix(col, vec3(0.09, 0.06, 0.05), ink);
 
   float frame = floor(time * 12.0);
   float grain = hash(uv * resolution + frame * 17.0) - 0.5;
-  col += grain * 0.09;
+  col += grain * 0.06;
   float scratch = step(0.997, hash(vec2(floor(uv.x * 260.0), frame))) * step(0.3, hash(vec2(frame, 3.0)));
   col = mix(col, vec3(0.95, 0.9, 0.8), scratch * 0.35);
   float dust = step(0.9994, hash(floor(uv * resolution / 3.0) + frame));

@@ -70,22 +70,23 @@ void main(){
  vec3 ro = vec3(0.0); vec3 rd = normalize(vec3(p * tan(uFov * 0.5), -1.0));
  float bb = dot(rd, uBound.xyz); float disc = bb * bb - dot(uBound.xyz, uBound.xyz) + uBound.w * uBound.w;
  if (disc < 0.0) discard;
- float t = max(bb - sqrt(disc), 0.5), tEnd = bb + sqrt(disc); vec2 h = vec2(0.0); bool hit = false; float md = 1e9;
- for (int i = 0; i < 64; i++) { h = map(ro + rd * t); md = min(md, h.x / t); if (h.x < 0.0006 * t) { hit = true; break; } t += h.x; if (t > tEnd) break; }
- if (!hit) { if (md < 0.0045) { oCol = vec4(0.08, 0.05, 0.05, 1.0); gl_FragDepth = 0.0; return; } discard; }
+ float t = max(bb - sqrt(disc), 0.5), tEnd = bb + sqrt(disc); vec2 h = vec2(0.0); bool hit = false;
+ for (int i = 0; i < 64; i++) { h = map(ro + rd * t); if (h.x < 0.0006 * t) { hit = true; break; } t += h.x; if (t > tEnd) break; }
+ if (!hit) discard;
  vec3 pos = ro + rd * t; vec3 n = nrm(pos); vec3 v = -rd;
  vec3 L = normalize(vec3(-0.55, 0.75, 0.35));
  vec3 keyC = vec3(1.0, 0.86, 0.68) * 1.7;
  float ndl = dot(n, L); float sh = 1.0;
  vec3 alb = h.y < 0.5 ? uSkin : (h.y < 1.5 ? uNail : uSleeve);
  if (h.y > 1.5) { alb *= 0.85 + 0.25 * vnoise(pos * 60.0); }
- float lit = ndl * mix(0.4, 1.0, sh);
- float band = lit > 0.35 ? 1.0 : lit > -0.15 ? 0.78 : 0.6;
- vec3 col = alb * band * 1.05;
+ float wrap = max((ndl + 0.35) / 1.35, 0.0);
+ vec3 amb = mix(vec3(0.32, 0.24, 0.2), vec3(0.55, 0.47, 0.42), n.y * 0.5 + 0.5);
+ vec3 sss = h.y < 0.5 ? vec3(0.9, 0.3, 0.2) * pow(1.0 - max(ndl, 0.0), 3.0) * 0.12 : vec3(0.0);
+ vec3 col = alb * (amb + keyC * 0.55 * wrap) + alb * sss;
  vec3 hv = normalize(L + v);
- col += step(0.93, dot(n, hv)) * (h.y < 1.5 ? 0.18 : 0.06);
+ col += pow(max(dot(n, hv), 0.0), 40.0) * (h.y < 1.5 ? 0.12 : 0.02);
  float rim = 1.0 - max(dot(n, v), 0.0);
- col = mix(col, vec3(0.08, 0.05, 0.05), smoothstep(0.62, 0.7, rim));
+ col += alb * pow(rim, 3.0) * 0.15;
  oCol = vec4(col, 1.0);
  gl_FragDepth = 0.0;
 }`;

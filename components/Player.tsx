@@ -126,8 +126,8 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     if (len > 0) { wx /= len; wz /= len; }
     let spd = speed;
     const ph = (performance.now() - game.busyStart) / 3000;
-    const p0 = game.pull ? 0.24 : 0.3, p1 = game.pull ? 0.56 : 0.8;
-    if (busy && !game.approach && ph > p0 && ph < p1) { wx = game.push.x; wz = game.push.z; spd = (game.pull ? 1.2 : 0.45) * Math.sin(((ph - p0) / (p1 - p0)) * Math.PI); }
+    const p0 = game.pull ? 0.24 : 0.28, p1 = game.pull ? 0.64 : 0.8;
+    if (busy && !game.approach && ph > p0 && ph < p1) { wx = game.push.x; wz = game.push.z; spd = (game.pull ? 1.9 : 1.0) * Math.sin(((ph - p0) / (p1 - p0)) * Math.PI); }
     if (game.approach) {
       const ax = game.stand.x - s.feet.x, az = game.stand.z - s.feet.z, al = Math.hypot(ax, az);
       if (al > 0.01) { wx = ax / al; wz = az / al; spd = Math.min(CHILD.walk, al * 6); }

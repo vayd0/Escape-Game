@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { EffectComposer, N8AO, ToneMapping } from "@react-three/postprocessing";
+import { EffectComposer, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import House from "./House";
 import Player from "./Player";
@@ -25,7 +25,7 @@ export default function Game() {
     <div className="game">
       <Canvas
         shadows="percentage"
-        dpr={[1, 1.25]}
+        dpr={1}
         camera={{ fov: 70, near: 0.1, far: 60, position: [0, CHILD.eye, 0] }}
       >
         <Player spawn={[4.5, 0.06, 0]} yaw={Math.PI / 2} />
@@ -35,8 +35,7 @@ export default function Game() {
           <Furniture />
         </Suspense>
         <Hands />
-        <EffectComposer multisampling={4}>
-          <N8AO halfRes aoRadius={0.8} distanceFalloff={0.6} intensity={3} />
+        <EffectComposer multisampling={0}>
           <ToneMapping mode={ToneMappingMode.NEUTRAL} />
           <Cartoon />
         </EffectComposer>

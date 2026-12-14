@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildHouse } from "@/lib/buildHouse";
 import { CHILD, game } from "@/lib/game";
 
@@ -18,6 +19,43 @@ type Door = {
 };
 
 type HouseCtx = { doors: Door[]; dispose: () => void };
+
+function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
+  const buckets = new Map<string, { mat: THREE.Material; mesh: THREE.Mesh; geos: THREE.BufferGeometry[] }>();
+  roots.forEach((root) =>
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      const mat = m.material as THREE.Material;
+      if (!m.isMesh || !m.visible || skip.has(m) || Array.isArray(mat) || mat instanceof THREE.ShaderMaterial) return;
+      if ((m as THREE.InstancedMesh).isInstancedMesh || Object.keys(m.geometry.morphAttributes).length || mat.vertexColors) return;
+      let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      const n = g.attributes.position.count;
+      const out = new THREE.BufferGeometry();
+      out.setAttribute("position", g.attributes.position);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      out.setAttribute("normal", g.attributes.normal);
+      out.setAttribute("uv", g.attributes.uv ?? new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+      out.applyMatrix4(m.matrixWorld);
+      g = out;
+      const key = `${mat.uuid}|${m.layers.mask}|${m.castShadow}|${m.receiveShadow}`;
+      const b = buckets.get(key) ?? { mat, mesh: m, geos: [] };
+      b.geos.push(g);
+      buckets.set(key, b);
+      m.visible = false;
+    }),
+  );
+  const group = new THREE.Group();
+  buckets.forEach(({ mat, mesh, geos }) => {
+    const merged = new THREE.Mesh(mergeGeometries(geos), mat);
+    merged.castShadow = mesh.castShadow;
+    merged.receiveShadow = mesh.receiveShadow;
+    merged.layers.mask = mesh.layers.mask;
+    merged.matrixAutoUpdate = false;
+    group.add(merged);
+    geos.forEach((g) => g.dispose());
+  });
+  return group;
+}
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const REACH = 1.6;
@@ -54,6 +92,9 @@ export default function House() {
         }
       });
     });
+    const merged = mergeStatic(added, new Set(tools.current.doorMeshes));
+    scene.add(merged);
+    added.push(merged);
     gl.shadowMap.autoUpdate = false;
     gl.shadowMap.needsUpdate = true;
     return () => {

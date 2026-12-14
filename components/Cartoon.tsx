@@ -20,7 +20,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float band = l < 0.22 ? 0.42 : l < 0.55 ? 0.75 : 1.0;
   band = mix(band, l, 0.15);
   vec3 hue = c / max(l, 0.001);
-  hue = mix(vec3(dot(hue, vec3(0.333))), hue, 1.5);
+  hue = mix(vec3(dot(hue, vec3(0.333))), hue, 1.15);
   vec3 col = clamp(hue * band * 1.08, 0.0, 1.0);
 
   col = mix(col, vec3(0.06, 0.04, 0.05), ink);

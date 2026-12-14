@@ -15,7 +15,7 @@ const VS = `in vec3 position; out vec2 vUv; void main(){ vUv = position.xy * 0.5
 const FS = `precision highp float;
 in vec2 vUv; out vec4 oCol;
 uniform vec2 uRes; uniform float uFov;
-uniform mat4 uW2L[2];
+uniform mat4 uW2L[2]; uniform vec4 uBound;
 uniform vec4 uA[48]; uniform vec4 uB[48];
 uniform vec3 uSkin; uniform vec3 uSleeve; uniform vec3 uNail;
 const int N = ${N};
@@ -58,9 +58,7 @@ vec2 hand(vec3 q, int o){
  return vec2(d, m);
 }
 vec2 map(vec3 p){
- vec2 r = hand((uW2L[0] * vec4(p, 1.0)).xyz, 0);
- vec2 l = hand((uW2L[1] * vec4(p, 1.0)).xyz, N);
- return r.x < l.x ? r : l;
+ return hand((uW2L[0] * vec4(p, 1.0)).xyz, 0);
 }
 vec3 nrm(vec3 p){ const vec2 k = vec2(1.0, -1.0); float e = 0.0015;
  return normalize(k.xyy * map(p + k.xyy * e).x + k.yyx * map(p + k.yyx * e).x + k.yxy * map(p + k.yxy * e).x + k.xxx * map(p + k.xxx * e).x); }
@@ -69,30 +67,26 @@ float ao(vec3 p, vec3 n){ float o = 0.0, s = 1.0; for (int i = 1; i <= 5; i++) {
 void main(){
  vec2 p = (vUv * 2.0 - 1.0) * vec2(uRes.x / uRes.y, 1.0);
  vec3 ro = vec3(0.0); vec3 rd = normalize(vec3(p * tan(uFov * 0.5), -1.0));
- float t = 0.5; vec2 h = vec2(0.0); bool hit = false;
- for (int i = 0; i < 80; i++) { h = map(ro + rd * t); if (h.x < 0.0006 * t) { hit = true; break; } t += h.x; if (t > 7.0) break; }
- if (!hit) discard;
+ float bb = dot(rd, uBound.xyz); float disc = bb * bb - dot(uBound.xyz, uBound.xyz) + uBound.w * uBound.w;
+ if (disc < 0.0) discard;
+ float t = max(bb - sqrt(disc), 0.5), tEnd = bb + sqrt(disc); vec2 h = vec2(0.0); bool hit = false; float md = 1e9;
+ for (int i = 0; i < 64; i++) { h = map(ro + rd * t); md = min(md, h.x / t); if (h.x < 0.0006 * t) { hit = true; break; } t += h.x; if (t > tEnd) break; }
+ if (!hit) { if (md < 0.0045) { oCol = vec4(0.08, 0.05, 0.05, 1.0); gl_FragDepth = 0.0; return; } discard; }
  vec3 pos = ro + rd * t; vec3 n = nrm(pos); vec3 v = -rd;
  vec3 L = normalize(vec3(-0.55, 0.75, 0.35));
  vec3 keyC = vec3(1.0, 0.86, 0.68) * 1.7;
- float ndl = dot(n, L); float sh = shadow(pos + n * 0.004, L); float occ = ao(pos, n);
+ float ndl = dot(n, L); float sh = 1.0;
  vec3 alb = h.y < 0.5 ? uSkin : (h.y < 1.5 ? uNail : uSleeve);
  if (h.y > 1.5) { alb *= 0.85 + 0.25 * vnoise(pos * 60.0); }
- float rough = h.y < 0.5 ? 0.42 : (h.y < 1.5 ? 0.18 : 0.85);
- float wrapK = h.y < 1.5 ? 0.55 : 0.25;
- float diff = max(ndl, 0.0) * sh;
- float wrapL = clamp((ndl + wrapK) / (1.0 + wrapK), 0.0, 1.0) * mix(0.6, 1.0, sh);
- vec3 sss = h.y < 1.5 ? alb * vec3(1.0, 0.32, 0.2) * (wrapL - diff) * 1.1 : vec3(0.0);
- float thin = h.y < 0.5 ? 1.0 - clamp(-map(pos - n * 0.07).x / 0.07, 0.0, 1.0) : 0.0;
- vec3 trans = alb * vec3(1.0, 0.35, 0.22) * thin * 0.35 * clamp(dot(-n, L) * 0.5 + 0.6, 0.0, 1.0);
- vec3 sky = vec3(0.62, 0.74, 0.95) * (0.22 + 0.18 * n.y) * occ;
- vec3 bounce = vec3(0.95, 0.62, 0.42) * clamp(-n.y * 0.5 + 0.35, 0.0, 1.0) * 0.45 * occ;
- vec3 col = alb * (keyC * diff + sky + bounce) + sss * keyC * occ + trans * keyC;
- vec3 hv = normalize(L + v); float sp = pow(max(dot(n, hv), 0.0), mix(160.0, 12.0, rough)) * (1.0 - rough) * 1.4;
- float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
- col += keyC * sp * sh * (0.25 + fr);
- col += vec3(1.0, 0.85, 0.7) * pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.22 * occ;
- oCol = vec4(col * 0.85, 1.0);
+ float lit = ndl * mix(0.4, 1.0, sh);
+ float band = lit > 0.35 ? 1.0 : lit > -0.15 ? 0.78 : 0.6;
+ vec3 col = alb * band * 1.05;
+ vec3 hv = normalize(L + v);
+ col += step(0.93, dot(n, hv)) * (h.y < 1.5 ? 0.18 : 0.06);
+ float rim = 1.0 - max(dot(n, v), 0.0);
+ col = mix(col, vec3(0.08, 0.05, 0.05), smoothstep(0.62, 0.7, rim));
+ oCol = vec4(col, 1.0);
+ gl_FragDepth = 0.0;
 }`;
 
 const FING = [
@@ -203,13 +197,15 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
       glslVersion: THREE.GLSL3,
       vertexShader: VS,
       fragmentShader: FS,
-      depthTest: false,
-      depthWrite: false,
+      depthTest: true,
+      depthWrite: true,
+      depthFunc: THREE.AlwaysDepth,
       transparent: true,
       uniforms: {
         uRes: { value: new THREE.Vector2(1, 1) },
         uFov: { value: 1.0 },
         uW2L: { value: W },
+        uBound: { value: new THREE.Vector4(0, 0, -2, 2.6) },
         uA: { value: A },
         uB: { value: B },
         uSkin: { value: srgb(skin) },
@@ -243,7 +239,9 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
 
     rig(cur[0], A, B, 0, t);
     rig(cur[1], A, B, N, t);
-    place(W, 0, [1.4 * (0.72 - sm[0] * 0.12 + sway + bx), 1.4 * (-2.6 + ease * 1.62 + sm[1] * 0.08 + by), 1.4 * (-2.1 - ease * 0.15)], -0.25 - sm[0] * 0.08, 0.85, -0.3 + sway, false);
+    const hp: V3 = [1.4 * (0.72 - sm[0] * 0.12 + sway + bx), 1.4 * (-2.6 + ease * 1.62 + sm[1] * 0.08 + by), 1.4 * (-2.1 - ease * 0.15)];
+    place(W, 0, hp, -0.25 - sm[0] * 0.08, 0.85, -0.3 + sway, false);
+    material.uniforms.uBound.value.set(hp[0], hp[1], hp[2], 2.6);
     place(W, 16, [-0.75, -6, -2.0], 0, 0, 0, true);
     material.uniforms.uRes.value.set(size.width, size.height);
   });

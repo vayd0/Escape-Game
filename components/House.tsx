@@ -300,8 +300,8 @@ export default function House() {
       st.meshes.forEach((o) => (o.userData.held = !blockedStool));
       const sd = wrap(-st.ang), rx = Math.cos(yaw), rz = -Math.sin(yaw);
       const low = Math.abs(sd) > 2.4, back = Math.abs(sd) < 0.7;
-      if (low || back) { game.handle.set(0.14, low ? 0.255 : 0.495, low ? -0.2 : 0.2); game.gripL.set(-0.14, game.handle.y, game.handle.z); }
-      else { game.handle.set(Math.sign(sd) * 0.15, 0.495, 0.12); game.gripL.set(Math.sign(sd) * 0.15, 0.495, -0.12); }
+      if (low || back) { game.handle.set(0.19, low ? 0.255 : 0.495, low ? -0.2 : 0.2); game.gripL.set(-0.19, game.handle.y, game.handle.z); }
+      else { game.handle.set(Math.sign(sd) * 0.15, 0.495, 0.17); game.gripL.set(Math.sign(sd) * 0.15, 0.495, -0.17); }
       c.stool.localToWorld(game.handle);
       c.stool.localToWorld(game.gripL);
       if ((game.handle.x - game.gripL.x) * rx + (game.handle.z - game.gripL.z) * rz < 0) { tmpV.copy(game.handle); game.handle.copy(game.gripL); game.gripL.copy(tmpV); }

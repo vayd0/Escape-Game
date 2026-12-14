@@ -50,7 +50,7 @@ export default function Game() {
       <Canvas
         shadows="soft"
         dpr={1}
-        camera={{ fov: 70, near: 0.1, far: 60, position: [0, CHILD.eye, 0] }}
+        camera={{ fov: 70, near: 0.03, far: 60, position: [0, CHILD.eye, 0] }}
       >
         <Player spawn={[4.5, 0.06, 0]} yaw={Math.PI / 2} />
         <Stats />

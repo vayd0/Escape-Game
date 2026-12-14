@@ -149,9 +149,14 @@ export default function House() {
     const blink = now % 3.4 < 0.13 ? 0.08 : 1;
     c.kennel.eyes.forEach((e) => (e.scale.y = 0.03 * blink));
     c.kennel.grr.forEach((g, i) => {
-      const t = now * 0.35 + i / 4, p = t % 1, a = Math.floor(t) * 2.4 + i * 1.7;
-      g.position.set(Math.sin(a) * 0.45, 0.25 + p * 0.5, -0.45 - Math.abs(Math.cos(a)) * 0.1);
-      (g.material as THREE.SpriteMaterial).opacity = Math.sin(p * Math.PI);
+      const t = now / 2.6 + i / 4, p = t % 1, sd = Math.floor(t) * 4 + i, a = -0.9 + ((sd * 0.618) % 1) * 1.8;
+      const out = 1 - (1 - p) ** 3, k = Math.min(p * 5, 1), pop = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+      const sh = Math.sin(now * 38 + i * 2) * 0.004 * (1 - p);
+      g.position.set(Math.sin(a) * 0.38 * out + sh, 0.38 + p * 0.42, -0.36 - Math.cos(a) * 0.3 * out);
+      g.scale.set(0.2 * pop, 0.1 * pop, 1);
+      const m = g.material as THREE.SpriteMaterial;
+      m.opacity = p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35;
+      m.rotation = Math.sin(now * 7 + i) * 0.15;
     });
     const { ray, dir, hitMeshes } = tools.current;
     const feet = game.feet;

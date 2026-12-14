@@ -27,4 +27,5 @@ export const game = {
   handle: new Vector3(),
   stand: new Vector3(),
   approach: false,
+  push: new Vector3(),
 };

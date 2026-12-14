@@ -136,13 +136,13 @@ export default function House() {
       if (d) {
         if (d.target === d.closed) {
           const h = d.group.position;
-          const leafMid = (a: number) => Math.hypot(h.x + Math.cos(a) * d.len * 0.5 - feet.x, h.z - Math.sin(a) * d.len * 0.5 - feet.z);
-          const a1 = d.closed + Math.PI / 2, a2 = d.closed - Math.PI / 2;
-          d.pending = leafMid(a1) > leafMid(a2) ? a1 : a2;
+          d.pending = d.open;
           d.openAt = Infinity;
           d.openedAt = Infinity;
           const nx = Math.sin(d.closed), nz = Math.cos(d.closed);
-          const side = Math.sign((feet.x - game.handle.x) * nx + (feet.z - game.handle.z) * nz) || 1;
+          const side = Math.sign((feet.x - h.x) * nx + (feet.z - h.z) * nz) || 1;
+          const swing = Math.sign(Math.cos(d.open) * nx - Math.sin(d.open) * nz);
+          game.push.set(-nx * side, 0, -nz * side).multiplyScalar(swing === side ? -1 : 1);
           d.lever = d.levers[side > 0 ? 1 : 0];
           d.lever.localToWorld(game.handle.set(-0.07, 0, (side > 0 ? 1 : -1) * 0.052));
           game.stand.set(game.handle.x + nx * side * 0.3 - Math.cos(d.closed) * 0.12, feet.y, game.handle.z + nz * side * 0.3 + Math.sin(d.closed) * 0.12);
@@ -158,17 +158,17 @@ export default function House() {
     if (w && (flat(game.stand) < 0.05 || now - w.since > 2.5)) {
       game.approach = false;
       game.busyStart = performance.now();
-      game.busy = game.busyStart + 1900;
-      w.d.openAt = now + 1.0;
-      w.d.openedAt = now + 1.0;
+      game.busy = game.busyStart + 3000;
+      w.d.openAt = now + 0.85;
+      w.d.openedAt = now + 0.85;
       active.current = w.d;
       waiting.current = null;
     }
     if (active.current) {
       const a = active.current, lv = a.lever!;
-      const dp = (performance.now() - game.busyStart) / 1900;
+      const dp = (performance.now() - game.busyStart) / 3000;
       const S = THREE.MathUtils.smoothstep;
-      const push = S(dp, 0.3, 0.42) * (1 - S(dp, 0.62, 0.75)) * 0.6;
+      const push = S(dp, 0.19, 0.27) * (1 - S(dp, 0.4, 0.48)) * 0.6;
       a.levers.forEach((l) => (l.rotation.z = push));
       a.group.updateMatrixWorld(true);
       lv.localToWorld(game.handle.set(-0.07, 0, Math.sign(lv.position.z) * 0.052));

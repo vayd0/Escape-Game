@@ -196,7 +196,6 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
   const holdUntil = useRef(0);
   const camera = useThree((s) => s.camera);
   const knob = useRef(new THREE.Vector3());
-  const knob0 = useRef(new THREE.Vector3());
 
   const { material, A, B, W, cur, sm } = useMemo(() => {
     const A = new Float32Array(48 * 4);
@@ -231,20 +230,19 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const t = state.clock.elapsedTime;
     const k = 1 - Math.exp(-dt * 9);
     if (game.grab) holdUntil.current = t + 0.7;
-    const dp = (performance.now() - game.busyStart) / 1900;
+    const dp = (performance.now() - game.busyStart) / 3000;
     const door = dp >= 0 && dp < 1;
     const up = door || game.grab || t < holdUntil.current || performance.now() - game.poke < 700;
     raise.current += ((up ? 1 : 0) - raise.current) * (1 - Math.exp(-dt * (up ? 10 : 4)));
     const r = raise.current;
     if (mesh.current) mesh.current.visible = r > 0.01;
     if (r <= 0.01) return;
-    lerpPose(cur[0], door && (dp < 0.24 || dp > 0.64) ? POSES.open : door ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
+    lerpPose(cur[0], door && (dp < 0.15 || dp > 0.82) ? POSES.open : door ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
     const S = THREE.MathUtils.smoothstep;
-    const reach = door ? S(dp, 0, 0.22) * (1 - S(dp, 0.62, 0.8)) : 0;
-    const hold = door ? S(dp, 0.24, 0.3) * (1 - S(dp, 0.62, 0.72)) : 0;
+    const reach = door ? S(dp, 0, 0.14) * (1 - S(dp, 0.82, 0.95)) : 0;
+    const hold = door ? S(dp, 0.15, 0.19) * (1 - S(dp, 0.8, 0.88)) : 0;
     const kc = camera.worldToLocal(knob.current.copy(game.handle));
-    if (!door || dp < 0.26) knob0.current.copy(kc);
-    const kt = kc.sub(knob0.current).clampLength(0, 0.1).add(knob0.current).multiplyScalar(10).add(GRIP);
+    const kt = kc.multiplyScalar(10).add(GRIP);
     const ks = 1 - Math.exp(-dt * 6);
     sm[0] += (game.look[0] - sm[0]) * ks;
     sm[1] += (game.look[1] - sm[1]) * ks;

@@ -15,11 +15,13 @@ import { CHILD, game } from "@/lib/game";
 
 function Hint() {
   const el = useRef<HTMLDivElement>(null);
+  const txt = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let id = 0;
     const tick = () => {
       const s = el.current!.style;
       s.opacity = game.hint ? "1" : "0";
+      txt.current!.textContent = game.hintText;
       if (game.hint) {
         s.left = `${(game.hintPos.x + 1) * 50}%`;
         s.top = `${(1 - game.hintPos.y) * 50}%`;
@@ -30,7 +32,7 @@ function Hint() {
     tick();
     return () => cancelAnimationFrame(id);
   }, []);
-  return <div ref={el} className="hint"><span>E</span>Ouvrir</div>;
+  return <div ref={el} className="hint"><span>E</span><span ref={txt}>Ouvrir</span></div>;
 }
 
 export default function Game() {

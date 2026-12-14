@@ -30,6 +30,7 @@ export const game = {
   push: new Vector3(),
   pull: false,
   hint: false,
+  hintText: "Ouvrir",
   hintPos: new Vector3(),
   hintTilt: [0, 0],
 };

@@ -22,7 +22,9 @@ type Door = {
   idx: number[];
 };
 
-type HouseCtx = { doors: Door[]; hemi: THREE.HemisphereLight; dispose: () => void };
+type Drawer = { group: THREE.Group; out: THREE.Vector3; t: number; target: number; mid: THREE.Vector3; closed: number; idx: number[] };
+
+type HouseCtx = { doors: Door[]; drawers: Drawer[]; hemi: THREE.HemisphereLight; dispose: () => void };
 
 function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
   const buckets = new Map<string, { mat: THREE.Material; mesh: THREE.Mesh; geos: THREE.BufferGeometry[] }>();
@@ -69,7 +71,7 @@ export default function House() {
   const ctx = useRef<HouseCtx | null>(null);
   const active = useRef<Door | null>(null);
   const waiting = useRef<{ d: Door; since: number } | null>(null);
-  const tools = useRef({ ray: new THREE.Raycaster(), dir: new THREE.Vector3(), doorMeshes: [] as THREE.Object3D[] });
+  const tools = useRef({ ray: new THREE.Raycaster(), dir: new THREE.Vector3(), doorMeshes: [] as THREE.Object3D[], hitMeshes: [] as THREE.Object3D[] });
 
   useLayoutEffect(() => {
     const before = new Set(scene.children);
@@ -98,7 +100,20 @@ export default function House() {
         }
       });
     });
-    const merged = mergeStatic(added, new Set(tools.current.doorMeshes));
+    const drawerMeshes: THREE.Object3D[] = [];
+    c.drawers.forEach((d) => {
+      d.idx = [];
+      d.group.traverse((o) => {
+        const i = game.colliders.indexOf(o);
+        if (i >= 0) d.idx.push(i);
+        if ((o as THREE.Mesh).isMesh) {
+          o.userData.drawer = d;
+          drawerMeshes.push(o);
+        }
+      });
+    });
+    tools.current.hitMeshes = [...tools.current.doorMeshes, ...drawerMeshes];
+    const merged = mergeStatic(added, new Set(tools.current.hitMeshes));
     scene.add(merged);
     added.push(merged);
     gl.shadowMap.autoUpdate = false;
@@ -117,7 +132,7 @@ export default function House() {
     const c = ctx.current;
     if (!c) return;
     const now = state.clock.elapsedTime;
-    const { ray, dir, doorMeshes } = tools.current;
+    const { ray, dir, hitMeshes } = tools.current;
     const feet = game.feet;
     const px = feet.x / K + 690, pz = feet.z / K + 300;
     const dark = feet.y < -0.3 ? 1 : px > 270 && px < 392 && pz > 84 && pz < 262 ? THREE.MathUtils.smoothstep(392 - px, 0, 40) : 0;
@@ -129,9 +144,13 @@ export default function House() {
     camera.getWorldDirection(dir);
     ray.set(camera.position, dir);
     ray.far = REACH;
-    const hit = ray.intersectObjects(doorMeshes, false)[0];
-    const looked = hit?.object.userData.door as Door | undefined;
-    game.hint = game.locked && !!looked && looked.target === looked.closed && looked.pending === undefined && !game.approach && performance.now() > game.busy;
+    const hit = ray.intersectObjects(hitMeshes, false)[0];
+    const door = hit?.object.userData.door as Door | undefined;
+    const drw = hit?.object.userData.drawer as Drawer | undefined;
+    const looked = door ?? drw;
+    const free = game.locked && !game.approach && performance.now() > game.busy;
+    game.hint = free && (drw ? true : !!door && door.target === door.closed && door.pending === undefined);
+    game.hintText = drw && drw.target ? "Fermer" : "Ouvrir";
     if (game.hint && looked) {
       game.hintPos.copy(looked.mid).project(camera);
       const nx = Math.sin(looked.closed), nz = Math.cos(looked.closed);
@@ -141,7 +160,8 @@ export default function House() {
     }
     if (game.interact) {
       game.interact = false;
-      const d = looked;
+      if (drw && free) drw.target = drw.target ? 0 : 1;
+      const d = door;
       if (d) {
         if (d.target === d.closed) {
           const h = d.group.position;
@@ -184,6 +204,15 @@ export default function House() {
       lv.localToWorld(game.handle.set(-0.07, 0, Math.sign(lv.position.z) * 0.052));
       if (performance.now() > game.busy) { a.levers.forEach((l) => (l.rotation.z = 0)); active.current = null; }
     }
+
+    c.drawers.forEach((d) => {
+      if (Math.abs(d.target - d.t) < 0.001) return;
+      d.t += (d.target - d.t) * (1 - Math.exp(-delta * 6));
+      d.group.position.copy(d.out).multiplyScalar(d.t);
+      gl.shadowMap.needsUpdate = true;
+      d.group.updateMatrixWorld(true);
+      d.idx.forEach((i) => game.boxes[i].setFromObject(game.colliders[i]));
+    });
 
     c.doors.forEach((d) => {
       if (d.pending !== undefined && now >= (d.openAt ?? 0)) { d.target = d.pending; d.pending = undefined; }

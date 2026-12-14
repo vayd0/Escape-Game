@@ -9,6 +9,7 @@ import Player from "./Player";
 import Hands from "./Hands";
 import Furniture from "./Furniture";
 import Outside from "./Outside";
+import Cartoon from "./Cartoon";
 import { CHILD } from "@/lib/game";
 
 export default function Game() {
@@ -37,6 +38,7 @@ export default function Game() {
         <EffectComposer multisampling={4}>
           <N8AO halfRes aoRadius={0.8} distanceFalloff={0.6} intensity={3} />
           <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+          <Cartoon />
         </EffectComposer>
       </Canvas>
       {locked ? (

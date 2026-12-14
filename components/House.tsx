@@ -160,8 +160,8 @@ export default function House() {
       game.approach = false;
       game.busyStart = performance.now();
       game.busy = game.busyStart + 3000;
-      w.d.openAt = now + 0.85;
-      w.d.openedAt = now + 0.85;
+      w.d.openAt = now + (game.pull ? 0.75 : 0.85);
+      w.d.openedAt = w.d.openAt;
       active.current = w.d;
       waiting.current = null;
     }

@@ -279,8 +279,8 @@ export default function House() {
       }
       st.meshes.forEach((o) => (o.userData.held = !blockedStool));
       const sp = c.stool.position, rx = Math.cos(yaw), rz = -Math.sin(yaw), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-      game.handle.set(sp.x - fx * 0.02 + rx * 0.17, 0.47, sp.z - fz * 0.02 + rz * 0.17);
-      game.gripL.set(sp.x - fx * 0.02 - rx * 0.17, 0.47, sp.z - fz * 0.02 - rz * 0.17);
+      game.handle.set(sp.x - fx * 0.02 + rx * 0.21, 0.5, sp.z - fz * 0.02 + rz * 0.17);
+      game.gripL.set(sp.x - fx * 0.02 - rx * 0.21, 0.5, sp.z - fz * 0.02 - rz * 0.17);
       st.idx.forEach((i) => game.boxes[i].setFromObject(game.colliders[i]));
     }
     const ad = activeDrawer.current;

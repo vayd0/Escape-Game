@@ -24,7 +24,7 @@ type Door = {
 
 type Drawer = { knob: THREE.Object3D; ang?: number; at?: number; group: THREE.Group; out?: THREE.Vector3; t: number; target: number; mid: THREE.Vector3; closed: number; idx: number[] };
 
-type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; dispose: () => void };
+type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[] }; dispose: () => void };
 
 function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
   const buckets = new Map<string, { mat: THREE.Material; mesh: THREE.Mesh; geos: THREE.BufferGeometry[] }>();
@@ -146,6 +146,13 @@ export default function House() {
     const c = ctx.current;
     if (!c) return;
     const now = state.clock.elapsedTime;
+    const blink = now % 3.4 < 0.13 ? 0.08 : 1;
+    c.kennel.eyes.forEach((e) => (e.scale.y = 0.03 * blink));
+    c.kennel.grr.forEach((g, i) => {
+      const t = now * 0.35 + i / 4, p = t % 1, a = Math.floor(t) * 2.4 + i * 1.7;
+      g.position.set(Math.sin(a) * 0.45, 0.25 + p * 0.5, -0.45 - Math.abs(Math.cos(a)) * 0.1);
+      (g.material as THREE.SpriteMaterial).opacity = Math.sin(p * Math.PI);
+    });
     const { ray, dir, hitMeshes } = tools.current;
     const feet = game.feet;
     const px = feet.x / K + 690, pz = feet.z / K + 300;

@@ -15,6 +15,8 @@ type Door = {
   len: number;
   mid: THREE.Vector3;
   openedAt: number;
+  levers: THREE.Group[];
+  lever?: THREE.Group;
   pending?: number;
   openAt?: number;
   idx: number[];
@@ -120,8 +122,8 @@ export default function House() {
     const px = feet.x / K + 690, pz = feet.z / K + 300;
     const dark = feet.y < -0.3 ? 1 : px > 270 && px < 392 && pz > 84 && pz < 262 ? THREE.MathUtils.smoothstep(392 - px, 0, 40) : 0;
     game.dark += (dark - game.dark) * (1 - Math.exp(-delta * 3));
-    c.hemi.intensity = 0.5 - 0.3 * game.dark;
-    scene.environmentIntensity = 0.28 * (1 - game.dark);
+    c.hemi.intensity = 0.6 - 0.4 * game.dark;
+    scene.environmentIntensity = 0.3 * (1 - game.dark);
     const flat = (v: THREE.Vector3) => Math.hypot(v.x - feet.x, v.z - feet.z);
 
     if (game.interact) {
@@ -139,9 +141,10 @@ export default function House() {
           d.pending = leafMid(a1) > leafMid(a2) ? a1 : a2;
           d.openAt = Infinity;
           d.openedAt = Infinity;
-          d.group.localToWorld(game.handle.set(d.len - 0.07, 0.95, 0));
           const nx = Math.sin(d.closed), nz = Math.cos(d.closed);
           const side = Math.sign((feet.x - game.handle.x) * nx + (feet.z - game.handle.z) * nz) || 1;
+          d.lever = d.levers[side > 0 ? 1 : 0];
+          d.lever.localToWorld(game.handle.set(-0.07, 0, (side > 0 ? 1 : -1) * 0.052));
           game.stand.set(game.handle.x + nx * side * 0.3 - Math.cos(d.closed) * 0.12, feet.y, game.handle.z + nz * side * 0.3 + Math.sin(d.closed) * 0.12);
           game.approach = true;
           waiting.current = { d, since: now };
@@ -162,8 +165,14 @@ export default function House() {
       waiting.current = null;
     }
     if (active.current) {
-      active.current.group.localToWorld(game.handle.set(active.current.len - 0.07, 0.95, 0));
-      if (performance.now() > game.busy) active.current = null;
+      const a = active.current, lv = a.lever!;
+      const dp = (performance.now() - game.busyStart) / 1900;
+      const S = THREE.MathUtils.smoothstep;
+      const push = S(dp, 0.3, 0.42) * (1 - S(dp, 0.62, 0.75)) * 0.6;
+      a.levers.forEach((l) => (l.rotation.z = push));
+      a.group.updateMatrixWorld(true);
+      lv.localToWorld(game.handle.set(-0.07, 0, Math.sign(lv.position.z) * 0.052));
+      if (performance.now() > game.busy) { a.levers.forEach((l) => (l.rotation.z = 0)); active.current = null; }
     }
 
     c.doors.forEach((d) => {
@@ -172,6 +181,7 @@ export default function House() {
       const diff = wrap(d.target - d.group.rotation.y);
       if (Math.abs(diff) < 0.0005) return;
       d.group.rotation.y += diff * (1 - Math.exp(-delta * (d.target === d.closed ? 4 : 6)));
+      gl.shadowMap.needsUpdate = true;
       d.group.updateMatrixWorld(true);
       d.idx.forEach((i) => game.boxes[i].setFromObject(game.colliders[i]));
     });

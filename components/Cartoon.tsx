@@ -4,38 +4,28 @@ import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Uniform } from "three";
 import { game } from "@/lib/game";
-import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
+import { BlendFunction, Effect } from "postprocessing";
 
 const frag = /* glsl */ `
-float zAt(vec2 uv) { return -getViewZ(readDepth(uv)); }
-
 uniform float uDark;
 
-void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
-  float z = -getViewZ(depth);
-  vec2 o = texelSize * mix(1.2, 0.6, smoothstep(1.5, 7.0, z));
-  float zl = zAt(uv - vec2(o.x, 0.0)), zr = zAt(uv + vec2(o.x, 0.0));
-  float zd = zAt(uv - vec2(0.0, o.y)), zu = zAt(uv + vec2(0.0, o.y));
-  float crease = (abs(zl + zr - 2.0 * z) + abs(zd + zu - 2.0 * z)) / z;
-  float jump = max(max(abs(zl - z), abs(zr - z)), max(abs(zd - z), abs(zu - z))) / z;
-  float ink = max(smoothstep(0.015, 0.04, crease), smoothstep(0.05, 0.1, jump)) * mix(1.0, 0.45, smoothstep(3.0, 12.0, z));
-
-  vec3 c = inputColor.rgb / vec3(1.0, 0.92, 0.78);
-  float l = max(max(c.r, c.g), c.b);
-  float band = l < 0.22 ? min(0.4, l * 2.0) : l < 0.6 ? 0.64 : 0.8;
-  band = mix(band, min(l, 1.0) * 0.8, 0.4);
-  vec3 hue = c / max(l, 0.001);
-  hue = mix(vec3(dot(hue, vec3(0.333))), hue, 0.95);
-  vec3 col = clamp(hue * band, 0.0, 1.0);
-
-  col *= 1.0 - uDark * 0.6;
-  outputColor = vec4(col, inputColor.a);
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  vec3 c = inputColor.rgb;
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(vec3(l), c, 1.08);
+  c = mix(c * vec3(0.92, 0.82, 0.78) + vec3(0.025, 0.012, 0.0), c, smoothstep(0.05, 0.55, l));
+  c = mix(c, c * vec3(1.04, 0.98, 0.9), smoothstep(0.5, 1.0, l));
+  c = pow(c, vec3(1.08));
+  vec2 d = uv - 0.5;
+  c *= 1.0 - dot(d, d) * 0.55;
+  c *= 1.0 - uDark * 0.6;
+  outputColor = vec4(c, inputColor.a);
 }
 `;
 
 class CartoonEffect extends Effect {
   constructor() {
-    super("CartoonEffect", frag, { blendFunction: BlendFunction.NORMAL, attributes: EffectAttribute.DEPTH, uniforms: new Map([["uDark", new Uniform(0)]]) });
+    super("CartoonEffect", frag, { blendFunction: BlendFunction.NORMAL, uniforms: new Map([["uDark", new Uniform(0)]]) });
   }
 }
 

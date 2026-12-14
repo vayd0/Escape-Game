@@ -115,7 +115,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     let wz = fwdZ * iz + fwdX * ix;
     const len = Math.hypot(wx, wz);
     const busy = game.approach || performance.now() < game.busy;
-    if (busy && (game.approach || !game.pull || (performance.now() - game.busyStart) / 3000 < 0.3)) {
+    if (busy && (game.approach || !game.pull || (performance.now() - game.busyStart) / game.busyDur < 0.3)) {
       const ty = Math.atan2(-(game.handle.x - s.feet.x), -(game.handle.z - s.feet.z));
       const tp = Math.atan2(game.handle.y - s.eyeY, Math.hypot(game.handle.x - s.feet.x, game.handle.z - s.feet.z));
       const kk = 1 - Math.exp(-dt * 6);
@@ -123,10 +123,12 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       s.euler.x += (tp - s.euler.x) * kk;
       camera.quaternion.setFromEuler(s.euler);
     }
-    const speed = game.locked && len > 0 && !busy ? (s.run ? CHILD.run : CHILD.walk) : 0;
+    game.crouch = s.pressed.has("KeyC") || s.pressed.has("ControlLeft");
+    game.tip = !game.crouch && s.pressed.has("KeyA");
+    const speed = game.locked && len > 0 && !busy ? (game.crouch ? CHILD.walk * 0.5 : game.tip ? CHILD.walk * 0.6 : s.run ? CHILD.run : CHILD.walk) : 0;
     if (len > 0) { wx /= len; wz /= len; }
     let spd = speed;
-    const ph = (performance.now() - game.busyStart) / 3000;
+    const ph = (performance.now() - game.busyStart) / game.busyDur;
     const p0 = game.pull ? 0.22 : 0.28, p1 = game.pull ? 0.46 : 0.8;
     if (busy && !game.approach && ph > p0 && ph < p1) { wx = game.push.x; wz = game.push.z; spd = (game.pull ? 1.8 : 1.0) * Math.sin(((ph - p0) / (p1 - p0)) * Math.PI); }
     if (game.approach) {
@@ -156,7 +158,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     game.bob += (moved / CHILD.stride) * Math.PI;
     const walk = Math.min(game.speed / CHILD.walk, 1.6);
 
-    s.eyeY += (s.feet.y + CHILD.eye - s.eyeY) * (1 - Math.exp(-dt * 14));
+    s.eyeY += (s.feet.y + CHILD.eye + (game.tip ? 0.09 : 0) - (game.crouch ? 0.34 : 0) - s.eyeY) * (1 - Math.exp(-dt * 10));
     camera.position.set(
       s.feet.x + Math.cos(yawNow) * Math.sin(game.bob) * 0.012 * walk,
       s.eyeY - Math.abs(Math.sin(game.bob)) * 0.022 * walk,

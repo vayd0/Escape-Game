@@ -22,6 +22,7 @@ function Hint() {
       const s = el.current!.style;
       s.opacity = game.hint ? "1" : "0";
       txt.current!.textContent = game.hintText;
+      el.current!.classList.toggle("off", game.hintOff);
       if (game.hint) {
         s.left = `${(game.hintPos.x + 1) * 50}%`;
         s.top = `${(1 - game.hintPos.y) * 50}%`;
@@ -32,7 +33,7 @@ function Hint() {
     tick();
     return () => cancelAnimationFrame(id);
   }, []);
-  return <div ref={el} className="hint"><span>E</span><span ref={txt}>Ouvrir</span></div>;
+  return <div ref={el} className="hint"><span>E</span><span ref={txt}>Ouvrir</span><em>Trop haut</em></div>;
 }
 
 export default function Game() {
@@ -72,7 +73,7 @@ export default function Game() {
         <div className="overlay">
           <h1>La maison</h1>
           <p>Cliquer pour jouer</p>
-          <p className="keys">ZQSD / flèches : marcher · Maj : courir · Espace : sauter · souris : regarder · E / clic : porte, attraper · Échap : pause</p>
+          <p className="keys">ZQSD / flèches : marcher · Maj : courir · Espace : sauter · A : pointe des pieds · C : s'accroupir · souris : regarder · E / clic : porte, attraper · Échap : pause</p>
         </div>
       )}
     </div>

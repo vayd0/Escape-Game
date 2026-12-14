@@ -24,6 +24,8 @@ export const game = {
   dark: 0,
   busy: 0,
   busyStart: 0,
+  busyDur: 3000,
+  rel: 0.82,
   handle: new Vector3(),
   stand: new Vector3(),
   approach: false,
@@ -31,6 +33,9 @@ export const game = {
   pull: false,
   hint: false,
   hintText: "Ouvrir",
+  hintOff: false,
+  tip: false,
+  crouch: false,
   hintPos: new Vector3(),
   hintTilt: [0, 0],
 };

@@ -22,7 +22,7 @@ type Door = {
   idx: number[];
 };
 
-type Drawer = { group: THREE.Group; out: THREE.Vector3; t: number; target: number; mid: THREE.Vector3; closed: number; idx: number[] };
+type Drawer = { knob: THREE.Object3D; ang?: number; at?: number; group: THREE.Group; out?: THREE.Vector3; t: number; target: number; mid: THREE.Vector3; closed: number; idx: number[] };
 
 type HouseCtx = { doors: Door[]; drawers: Drawer[]; hemi: THREE.HemisphereLight; dispose: () => void };
 
@@ -65,11 +65,13 @@ function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const REACH = 1.4;
+const tmpV = new THREE.Vector3();
 
 export default function House() {
   const { gl, scene, camera } = useThree();
   const ctx = useRef<HouseCtx | null>(null);
   const active = useRef<Door | null>(null);
+  const activeDrawer = useRef<Drawer | null>(null);
   const waiting = useRef<{ d: Door; since: number } | null>(null);
   const tools = useRef({ ray: new THREE.Raycaster(), dir: new THREE.Vector3(), doorMeshes: [] as THREE.Object3D[], hitMeshes: [] as THREE.Object3D[] });
 
@@ -151,6 +153,7 @@ export default function House() {
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.target === door.closed && door.pending === undefined);
     game.hintText = drw && drw.target ? "Fermer" : "Ouvrir";
+    game.hintOff = !!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1);
     if (game.hint && looked) {
       game.hintPos.copy(looked.mid).project(camera);
       const nx = Math.sin(looked.closed), nz = Math.cos(looked.closed);
@@ -160,7 +163,17 @@ export default function House() {
     }
     if (game.interact) {
       game.interact = false;
-      if (drw && free) drw.target = drw.target ? 0 : 1;
+      if (drw && free && !game.hintOff) {
+        game.pull = false;
+        game.push.set(0, 0, 0);
+        game.busyDur = 1500;
+        game.rel = 0.72;
+        game.busyStart = performance.now();
+        game.busy = game.busyStart + game.busyDur;
+        drw.at = now + 0.3;
+        drw.knob.getWorldPosition(game.handle);
+        activeDrawer.current = drw;
+      }
       const d = door;
       if (d) {
         if (d.target === d.closed) {
@@ -189,6 +202,8 @@ export default function House() {
       game.approach = false;
       game.busyStart = performance.now();
       game.busy = game.busyStart + 3000;
+      game.busyDur = 3000;
+      game.rel = game.pull ? 0.36 : 0.82;
       w.d.openAt = now + (game.pull ? 0.75 : 0.85);
       w.d.openedAt = w.d.openAt;
       active.current = w.d;
@@ -205,10 +220,17 @@ export default function House() {
       if (performance.now() > game.busy) { a.levers.forEach((l) => (l.rotation.z = 0)); active.current = null; }
     }
 
+    const ad = activeDrawer.current;
+    if (ad) {
+      if (ad.at !== undefined && now >= ad.at) { ad.target = ad.target ? 0 : 1; ad.at = undefined; }
+      ad.knob.getWorldPosition(game.handle);
+      if (performance.now() > game.busy) activeDrawer.current = null;
+    }
     c.drawers.forEach((d) => {
       if (Math.abs(d.target - d.t) < 0.001) return;
-      d.t += (d.target - d.t) * (1 - Math.exp(-delta * 6));
-      d.group.position.copy(d.out).multiplyScalar(d.t);
+      d.t += (d.target - d.t) * (1 - Math.exp(-delta * 4));
+      if (d.ang !== undefined) d.group.rotation.y = d.ang * d.t;
+      else d.group.position.copy(d.out!).multiplyScalar(d.t);
       gl.shadowMap.needsUpdate = true;
       d.group.updateMatrixWorld(true);
       d.idx.forEach((i) => game.boxes[i].setFromObject(game.colliders[i]));

@@ -180,7 +180,7 @@ export default function House() {
       if (d.target !== d.closed && now - d.openedAt > 1.5 && flat(d.mid) > d.len + CHILD.radius + 0.5) d.target = d.closed;
       const diff = wrap(d.target - d.group.rotation.y);
       if (Math.abs(diff) < 0.0005) return;
-      d.group.rotation.y += diff * (1 - Math.exp(-delta * (d.target === d.closed ? 4 : 6)));
+      d.group.rotation.y += diff * (1 - Math.exp(-delta * (d.target === d.closed ? 3 : 2.2)));
       gl.shadowMap.needsUpdate = true;
       d.group.updateMatrixWorld(true);
       d.idx.forEach((i) => game.boxes[i].setFromObject(game.colliders[i]));

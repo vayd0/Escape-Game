@@ -90,7 +90,7 @@ async function stickerTextures() {
 
 export default function Menu() {
   const { camera, gl } = useThree();
-  const words = useRef<{ id: string; group: THREE.Group; letters: THREE.Group[] }[]>([]);
+  const words = useRef<{ id: string; group: THREE.Group; letters: THREE.Group[]; since: number }[]>([]);
   const hover = useRef<string | null>(null);
   const view = useRef<{ pos: THREE.Vector3; quat: THREE.Quaternion } | null>(null);
   const blend = useRef(1);
@@ -155,14 +155,14 @@ export default function Menu() {
         x += ws[i] / 2;
         m.position.set(x, -dy * w.size * 0.009, 0);
         m.rotation.z = (-rot * 1.6 * Math.PI) / 180;
-        m.userData = { base: m.position.clone(), rot: m.rotation.z, id: w.id };
+        m.userData = { base: m.position.clone(), rot: m.rotation.z, id: w.id, size: w.size, lift: 0, v: 0 };
         x += ws[i] / 2;
         group.add(m);
         letters.push(m);
       });
       group.position.set(cx + offs[wi], tops[wi], fz - 0.001);
       group.rotation.set(0, Math.PI, tilt[wi]);
-      words.current.push({ id: w.id, group, letters });
+      words.current.push({ id: w.id, group, letters, since: 0 });
       f.low.attach(group);
     });
     const st = await stickerTextures();
@@ -207,15 +207,23 @@ export default function Menu() {
     hover.current = hit;
     gl.domElement.style.cursor = hit ? "pointer" : "";
     const now = state.clock.elapsedTime;
+    const h = Math.min(dt, 1 / 30);
     words.current.forEach((w) => {
       const on = w.id === hit;
+      if (on && !w.since) w.since = now;
+      if (!on) w.since = 0;
       w.letters.forEach((l, i) => {
-        const u = l.userData as { base: THREE.Vector3; rot: number; lift?: number };
-        u.lift = (u.lift ?? 0) + ((on ? 1 : 0) - (u.lift ?? 0)) * (1 - Math.exp(-dt * 12));
-        l.position.z = u.base.z + u.lift * 0.012;
-        l.position.y = u.base.y;
-        l.rotation.z = u.rot;
-        l.scale.setScalar(1 + u.lift * 0.06);
+        const u = l.userData as { base: THREE.Vector3; rot: number; size: number; lift: number; v: number };
+        const target = on && now - w.since > i * 0.035 ? 1 : 0;
+        u.v += ((target - u.lift) * (target ? 160 : 260) - u.v * (target ? 18 : 9)) * h;
+        u.lift += u.v * h;
+        if (u.lift < 0) {
+          u.lift = 0;
+          u.v = Math.abs(u.v) > 0.6 ? -u.v * 0.25 : 0;
+        }
+        const a = u.lift * 0.55, r = u.size / 2;
+        l.rotation.set(a, 0, u.rot * (1 - u.lift * 0.5));
+        l.position.set(u.base.x, u.base.y - r + r * Math.cos(a), u.base.z + r * Math.sin(a) + u.lift * 0.006);
       });
     });
   });

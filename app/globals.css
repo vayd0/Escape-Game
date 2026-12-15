@@ -6,6 +6,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .overlay h1 { margin: 0; font-size: 56px; font-weight: 700; }
 .overlay p { margin: 0; font-size: 22px; font-weight: 600; }
 .overlay .keys { margin-top: 12px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 246, 228, 0.9); color: #4a2c1c; font-size: 13px; font-weight: 500; }
+.overlay .menu { pointer-events: auto; margin-top: 18px; }
+.toggle { display: flex; align-items: center; gap: 16px; padding: 10px 18px 10px 22px; background: #fff; border: 3.5px solid #2e2880; border-radius: 22px 28px 20px 30px / 26px 20px 30px 22px; box-shadow: 0 3px 0 #2e2880; color: #2e2880; font: 400 28px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; text-transform: uppercase; cursor: pointer; }
+.toggle i { position: relative; width: 54px; height: 30px; border: 3px solid #2e2880; border-radius: 16px 18px 15px 17px; background: #e8e2f4; transition: background 0.15s; }
+.toggle i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #2e2880; transition: transform 0.15s; }
+.toggle.on i { background: #d3773e; }
+.toggle.on i::after { transform: translateX(24px); background: #fff; }
 .crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 246, 228, 0.85); box-shadow: 0 0 0 1.5px rgba(74, 44, 28, 0.5); pointer-events: none; }
 
 .inv { position: fixed; z-index: 5; right: 20px; bottom: 20px; width: 200px; pointer-events: none; }

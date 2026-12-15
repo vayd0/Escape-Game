@@ -58,6 +58,21 @@ function Hint() {
 
 export default function Game() {
   const [locked, setLocked] = useState(false);
+  const [sketch, setSketch] = useState(true);
+
+  useEffect(() => {
+    const v = localStorage.getItem("sketch") !== "0";
+    game.sketch = v;
+    setSketch(v);
+  }, []);
+
+  const toggleSketch = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const v = !sketch;
+    game.sketch = v;
+    setSketch(v);
+    localStorage.setItem("sketch", v ? "1" : "0");
+  };
 
   useEffect(() => {
     const onChange = () => setLocked(!!document.pointerLockElement);
@@ -97,6 +112,12 @@ export default function Game() {
         <div className="overlay">
           <h1>La maison</h1>
           <p>Cliquer pour jouer</p>
+          <div className="menu" onClick={(e) => e.stopPropagation()}>
+            <button className={sketch ? "toggle on" : "toggle"} onClick={toggleSketch}>
+              <span>Filtre dessin</span>
+              <i />
+            </button>
+          </div>
           <p className="keys">ZQSD / flèches : marcher · Maj : courir · Espace : sauter · A : pointe des pieds · C : s'accroupir · souris : regarder · E / clic : porte, attraper · Échap : pause</p>
         </div>
       )}

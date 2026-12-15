@@ -22,6 +22,7 @@ export const game = {
   feet: new Vector3(),
   locked: false,
   dark: 0,
+  sketch: true,
   busy: 0,
   busyStart: 0,
   busyDur: 3000,

@@ -63,7 +63,7 @@ const shineClone = (src: THREE.Material, k: { value: number }) => {
     sh.uniforms.uShineT = shineT;
     sh.uniforms.uShineK = k;
     sh.vertexShader = "varying vec3 vShineW;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvShineW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    sh.fragmentShader = "uniform float uShineT;\nuniform float uShineK;\nvarying vec3 vShineW;\n" + sh.fragmentShader.replace("#include <dithering_fragment>", "float shS = fract(dot(vShineW, vec3(1.4, 2.2, 0.9)) - uShineT * 0.55);\nfloat shB = smoothstep(0.0, 0.05, shS) * (1.0 - smoothstep(0.05, 0.13, shS));\ngl_FragColor.rgb += vec3(1.0, 0.96, 0.85) * shB * 0.55 * uShineK;\n#include <dithering_fragment>");
+    sh.fragmentShader = "uniform float uShineT;\nuniform float uShineK;\nvarying vec3 vShineW;\n" + sh.fragmentShader.replace("#include <dithering_fragment>", "float shS = fract(dot(vShineW, vec3(1.4, 2.2, 0.9)) - uShineT * 0.55);\nfloat shB = smoothstep(0.0, 0.06, shS) * (1.0 - smoothstep(0.06, 0.16, shS));\ngl_FragColor.rgb += vec3(1.0, 0.96, 0.85) * shB * 0.8 * uShineK;\n#include <dithering_fragment>");
   };
   m.customProgramCacheKey = () => prevKey() + "|shine";
   return m;
@@ -353,7 +353,7 @@ export default function House() {
     sunRef.current = (scene.getObjectByProperty("isDirectionalLight", true) as THREE.DirectionalLight) ?? null;
     roomMask.current = -1;
     tools.current.ray.layers.enableAll();
-    const tl = new THREE.SpotLight(0xfff0d0, 0, 14, 0.42, 0.55, 1.4);
+    const tl = new THREE.SpotLight(0xfff0d0, 0, 14, 0.7, 0.6, 1.4);
     scene.add(tl, tl.target);
     added.push(tl, tl.target);
     torchRef.current = { g: c.keys.find((q) => q.id === "torch")!.g, light: tl };
@@ -520,7 +520,7 @@ export default function House() {
       held.quaternion.copy(camera.quaternion);
       if (torch) held.rotateX(-Math.PI / 2 + 0.06); else held.rotateZ(-0.5).rotateX(0.4);
       held.scale.setScalar(torch ? 1 : 1.2);
-      game.handle.copy(held.position);
+      if (torch) held.localToWorld(game.handle.set(0, -0.05, 0)); else game.handle.copy(held.position);
     }
     const tc = torchRef.current;
     if (game.click) {
@@ -533,7 +533,7 @@ export default function House() {
       ((tc.g.userData.lens as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = lit ? 4 : 0.3;
       if (lit) {
         tc.g.localToWorld(tc.light.position.set(0, 0.1, 0));
-        tc.g.localToWorld(tc.light.target.position.set(0, 3, 0));
+        tc.light.target.position.copy(tc.light.position).addScaledVector(camera.getWorldDirection(tmpV), 3);
         tc.light.target.updateMatrixWorld();
       }
     }

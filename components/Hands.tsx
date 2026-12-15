@@ -106,12 +106,15 @@ const SHOULDER: V3 = [2.2, -3.4, 0.4];
 const GRIP = new THREE.Vector3(0.2, -0.25, 0.3);
 const PINCH = new THREE.Vector3(0.3, -0.8, -1.2);
 const PO = [0.7, 0.9, -1.1];
+const PRESS = new THREE.Vector3(0.3, -0.8, -1.2);
+const PRO = [0, 1.45, 0];
 
 const POSES: Record<string, Pose> = {
   rest: { f: [[0.22, 0.32, 0.2], [0.28, 0.38, 0.24], [0.34, 0.44, 0.28], [0.42, 0.5, 0.32]], t: [0.1, 0.2, 0.2], spread: 1.0 },
   open: { f: [[0.05, 0.08, 0.05], [0.04, 0.06, 0.04], [0.05, 0.07, 0.05], [0.08, 0.1, 0.06]], t: [0.35, 0.1, 0.05], spread: 1.35 },
   hold: { f: [[0.75, 0.85, 0.55], [0.8, 0.9, 0.55], [0.8, 0.9, 0.55], [0.85, 0.9, 0.5]], t: [0.45, 0.35, 0.3], spread: 0.85 },
   pinch: { f: [[0.25, 1.25, 0.85], [0.2, 1.3, 0.85], [0.25, 1.3, 0.85], [0.35, 1.25, 0.8]], t: [-0.5, 0.25, 0.35], spread: 0.75 },
+  press: { f: [[0.12, 0.1, 0.06], [0.1, 0.08, 0.05], [0.12, 0.1, 0.06], [0.16, 0.12, 0.08]], t: [0.4, 0.12, 0.06], spread: 1.2 },
   grab: { f: [[1.3, 1.55, 1.0], [1.38, 1.6, 1.05], [1.45, 1.6, 1.05], [1.5, 1.6, 1.0]], t: [-0.15, 0.55, 0.5], spread: 0.55 },
 };
 
@@ -257,14 +260,16 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     if (mesh.current) mesh.current.visible = r > 0.01;
     if (mesh2.current) mesh2.current.visible = r > 0.01 && two > 0.01;
     if (r <= 0.01) return;
-    lerpPose(cur[1], game.holding ? POSES.pinch : POSES.rest, k);
-    lerpPose(cur[0], door && (dp < 0.15 || dp > game.rel) ? POSES.open : game.holding ? POSES.pinch : door ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
+    const PP = game.press ? PRESS : PINCH;
+    const hpose = game.press ? POSES.press : POSES.pinch;
+    lerpPose(cur[1], game.holding ? hpose : POSES.rest, k);
+    lerpPose(cur[0], door && (dp < 0.15 || dp > game.rel) ? POSES.open : game.holding ? hpose : door ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
     const S = THREE.MathUtils.smoothstep;
     const rel = game.rel;
     const reach = door ? S(dp, 0, 0.14) * (1 - S(dp, rel, rel + 0.13)) : 0;
     const hold = Math.max(door ? S(dp, 0.15, 0.19) * (1 - S(dp, rel - 0.02, rel + 0.06)) : 0, two);
     const kc = camera.worldToLocal(knob.current.copy(game.handle));
-    const kt = kc.multiplyScalar(10).add(game.holding ? PINCH : GRIP);
+    const kt = kc.multiplyScalar(10).add(game.holding ? PP : GRIP);
     const ks = 1 - Math.exp(-dt * 6);
     sm[0] += (game.look[0] - sm[0]) * ks;
     sm[1] += (game.look[1] - sm[1]) * ks;
@@ -281,7 +286,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const gw = Math.max(reach, hold);
     hp[0] += (kt.x - hp[0]) * gw; hp[1] += (kt.y - hp[1]) * gw; hp[2] += (kt.z - hp[2]) * gw;
     const pz = two;
-    const D = PO;
+    const D = game.press ? PRO : PO;
     place(W, 0, hp, (-0.25 - sm[0] * 0.08 + 0.1 * gw) * (1 - pz) + D[0] * pz, (0.85 - 0.4 * gw) * (1 - pz) + D[1] * pz, (-0.3 + sway + 0.2 * gw) * (1 - pz) + D[2] * pz, false);
     const lx = W[0] * SHOULDER[0] + W[4] * SHOULDER[1] + W[8] * SHOULDER[2] + W[12];
     const ly = W[1] * SHOULDER[0] + W[5] * SHOULDER[1] + W[9] * SHOULDER[2] + W[13];
@@ -293,7 +298,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     material.uniforms.uBound.value.set((hp[0] + SHOULDER[0]) / 2, (hp[1] + SHOULDER[1]) / 2, (hp[2] + SHOULDER[2]) / 2, half + 1.2);
     if (two > 0.01) {
       const kl = camera.worldToLocal(knob.current.copy(game.gripL)).multiplyScalar(10);
-      const hl: V3 = [-1.0 + (kl.x - PINCH.x + 1.0) * two, -4.5 + (kl.y + PINCH.y + 4.5) * two, -2.1 + (kl.z + PINCH.z + 2.1) * two];
+      const hl: V3 = [-1.0 + (kl.x - PP.x + 1.0) * two, -4.5 + (kl.y + PP.y + 4.5) * two, -2.1 + (kl.z + PP.z + 2.1) * two];
       place(W2, 0, hl, -(-0.25 + (D[0] + 0.25) * two), 0.85 + (D[1] - 0.85) * two, -(-0.3 + (D[2] + 0.3) * two), true);
       const S2: V3 = [-SHOULDER[0], SHOULDER[1], SHOULDER[2]];
       const mx = W2[0] * S2[0] + W2[4] * S2[1] + W2[8] * S2[2] + W2[12];

@@ -68,6 +68,7 @@ const REACH = 1.4;
 const SOFA_X = planX(598), SOFA_Z = planZ(321);
 const SOFA = new THREE.Box3(new THREE.Vector3(SOFA_X - 0.45, 0.06, SOFA_Z - 1.0), new THREE.Vector3(SOFA_X + 0.45, 0.85, SOFA_Z + 1.0));
 const sofaMid = new THREE.Vector3();
+const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
 
 export default function House() {
@@ -215,12 +216,25 @@ export default function House() {
     if (game.interact) {
       game.interact = false;
       if (game.sit) {
-        game.sit = false;
-        game.feet.set(SOFA_X - 0.75, 0.06, game.sitPos.z);
+        if (performance.now() - game.sitStart > 1600) {
+          game.sit = false;
+          game.standStart = performance.now();
+          game.sitFrom.copy(game.feet);
+          game.standTo.set(SOFA_X - 0.72, 0.06, game.sitPos.z);
+        }
       } else if (sofaHit && free) {
         game.sit = true;
+        game.sitStart = performance.now();
+        game.sitFrom.copy(game.feet);
         game.sitPos.set(SOFA_X - 0.05, 0.42, sofaMid.z);
         game.sitYaw = Math.PI / 2;
+        ray.set(tmpV.set(game.sitPos.x - 0.12, 1.2, game.sitPos.z), DOWN);
+        ray.far = 1.2;
+        const seat = ray.intersectObjects(scene.children, true).find((h) => {
+          const m = (h.object as THREE.Mesh).material as THREE.Material;
+          return (h.object as THREE.Mesh).isMesh && m.visible && !(m instanceof THREE.ShaderMaterial);
+        });
+        game.seatY = seat ? seat.point.y : 0.45;
       } else if (st.held) {
         st.held = false;
         game.holding = false;

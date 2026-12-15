@@ -47,7 +47,6 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       s.pressed.add(e.code);
       if (e.code === "KeyE" && game.locked && !e.repeat) {
         game.interact = true;
-        game.poke = performance.now();
       }
       if (e.code === "ShiftLeft" || e.code === "ShiftRight") s.run = true;
       if (e.code === "Space" && game.locked && !e.repeat && s.vy === 0 && performance.now() > game.busy) s.vy = 1.1;
@@ -114,16 +113,57 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     s.euler.setFromQuaternion(camera.quaternion);
     const yawNow = s.euler.y;
     const fwdX = -Math.sin(yawNow), fwdZ = -Math.cos(yawNow);
-    if (game.sit) {
-      const k = 1 - Math.exp(-dt * 6);
-      s.feet.lerp(game.sitPos, k);
+    const standT = (performance.now() - game.standStart) / 700;
+    if (game.sit || standT < 1) {
+      const ez = (x: number) => { const c = THREE.MathUtils.clamp(x, 0, 1); return c * c * (3 - 2 * c); };
+      const k = 1 - Math.exp(-dt * 7);
+      const turnTo = (y: number) => { s.euler.y += Math.atan2(Math.sin(y - s.euler.y), Math.cos(y - s.euler.y)) * k; };
+      const sp = game.sitPos;
+      let eyeOff = -0.4;
+      if (game.sit) {
+        const t = (performance.now() - game.sitStart) / 1000;
+        const fx = sp.x - 0.42;
+        game.holding = game.press = t > 0.3 && t < 1.12;
+        if (game.holding) {
+          game.handle.set(sp.x - 0.12, game.seatY, sp.z + 0.15);
+          game.gripL.set(sp.x - 0.12, game.seatY, sp.z - 0.15);
+        }
+        if (t < 0.45) {
+          const a = ez(t / 0.45);
+          s.feet.set(game.sitFrom.x + (fx - game.sitFrom.x) * a, game.sitFrom.y + (0.06 - game.sitFrom.y) * a, game.sitFrom.z + (sp.z - game.sitFrom.z) * a);
+          turnTo(-Math.PI / 2);
+          s.euler.x += (-0.35 - s.euler.x) * k;
+          eyeOff = -0.1 * a;
+        } else if (t < 1.0) {
+          const b = ez((t - 0.45) / 0.55);
+          s.feet.set(fx + (sp.x - fx) * b, 0.06 + 0.44 * b + Math.sin(b * Math.PI) * 0.09, sp.z);
+          turnTo(-Math.PI / 2);
+          s.euler.x += (-0.65 - s.euler.x) * k;
+          eyeOff = -0.1 - 0.25 * Math.sin(b * Math.PI) - 0.1 * b;
+          s.euler.z = Math.sin(b * Math.PI * 2) * 0.05;
+        } else if (t < 1.55) {
+          const c = ez((t - 1.0) / 0.55);
+          s.feet.set(sp.x, 0.5 - 0.08 * c, sp.z);
+          s.euler.y = -Math.PI / 2 + Math.PI * c;
+          s.euler.x += (-0.05 - s.euler.x) * k;
+          s.euler.z = 0;
+          eyeOff = -0.2 - 0.2 * c - Math.sin(c * Math.PI) * 0.04;
+        } else {
+          s.feet.copy(sp);
+          s.euler.z = 0;
+        }
+      } else {
+        game.holding = game.press = false;
+        const d = ez(standT);
+        s.feet.set(game.sitFrom.x + (game.standTo.x - game.sitFrom.x) * d, 0.42 + (0.06 - 0.42) * d + Math.sin(d * Math.PI) * 0.05, game.sitFrom.z + (game.standTo.z - game.sitFrom.z) * d);
+        eyeOff = -0.4 * (1 - d) - Math.sin(d * Math.PI) * 0.12;
+      }
       s.vel.set(0, 0, 0);
       s.vy = 0;
-      s.euler.y += Math.atan2(Math.sin(game.sitYaw - s.euler.y), Math.cos(game.sitYaw - s.euler.y)) * k * (s.feet.distanceTo(game.sitPos) > 0.05 ? 1 : 0);
       camera.quaternion.setFromEuler(s.euler);
       game.crouch = false;
       game.speed = 0;
-      s.eyeY += (s.feet.y + CHILD.eye - 0.4 - s.eyeY) * k;
+      s.eyeY += (s.feet.y + CHILD.eye + eyeOff - s.eyeY) * Math.min(1, dt * 14);
       camera.position.set(s.feet.x, s.eyeY, s.feet.z);
       s.lastYaw = s.euler.y;
       s.lastPitch = s.euler.x;

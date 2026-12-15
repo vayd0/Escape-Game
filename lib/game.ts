@@ -41,6 +41,12 @@ export const game = {
   sit: false,
   sitPos: new Vector3(),
   sitYaw: 0,
+  press: false,
+  seatY: 0.45,
+  sitStart: 0,
+  standStart: -1e9,
+  sitFrom: new Vector3(),
+  standTo: new Vector3(),
   hintPos: new Vector3(),
   hintTilt: [0, 0],
 };

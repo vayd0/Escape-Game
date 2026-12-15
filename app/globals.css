@@ -32,3 +32,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .hint em { display: none; position: absolute; left: 50%; top: 100%; transform: translate(-50%, 10px); white-space: nowrap; font-size: 18px; font-style: normal; color: #2e2880; background: #fff; border: 3px solid #2e2880; padding: 5px 12px; border-radius: 14px 18px 12px 16px; }
 .hint.off { opacity: 0.55; }
 .hint.off em { display: block; }
+.overlay.settings { pointer-events: auto; }
+.toggle.back { justify-content: center; }
+.game.in-menu .inv { opacity: 0; }

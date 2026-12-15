@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import type { PointerLockControls as PLC } from "three-stdlib";
 import { useFrame, useThree } from "@react-three/fiber";
 import { PointerLockControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -19,6 +20,10 @@ const CROUCH_RAYS = [0.35, 0.5];
 const UP = new THREE.Vector3(0, 1, 0);
 
 export default function Player({ spawn = [0, 0.06, 0] as [number, number, number], yaw = 0 }) {
+  const plc = useRef<PLC>(null);
+  useEffect(() => {
+    game.lock = () => plc.current?.lock();
+  }, []);
   const camera = useThree((s) => s.camera);
 
   const s = useMemo(() => {
@@ -315,10 +320,15 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
 
   return (
     <PointerLockControls
+      ref={plc}
+      selector="#no-auto-lock"
       minPolarAngle={0.15}
       maxPolarAngle={Math.PI - 0.1}
       pointerSpeed={0.8}
-      onLock={() => (game.locked = true)}
+      onLock={() => {
+        game.locked = true;
+        game.started = true;
+      }}
       onUnlock={() => {
         game.locked = false;
         game.grab = false;

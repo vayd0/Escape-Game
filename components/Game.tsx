@@ -10,6 +10,7 @@ import Hands from "./Hands";
 import Furniture from "./Furniture";
 import Outside from "./Outside";
 import Cartoon from "./Cartoon";
+import Menu from "./Menu";
 import { CHILD, game } from "@/lib/game";
 import { binds, keyIcon, keyLabel } from "@/lib/keys";
 
@@ -60,6 +61,18 @@ export default function Game() {
   const [locked, setLocked] = useState(false);
   const [sketch, setSketch] = useState(true);
   const [contrast, setContrast] = useState(0.5);
+  const [settings, setSettings] = useState(false);
+
+  useEffect(() => {
+    const open = () => setSettings(true);
+    window.addEventListener("menu-settings", open);
+    return () => window.removeEventListener("menu-settings", open);
+  }, []);
+
+  const closeSettings = () => {
+    game.settings = false;
+    setSettings(false);
+  };
 
   useEffect(() => {
     const v = localStorage.getItem("sketch") !== "0";
@@ -92,13 +105,14 @@ export default function Game() {
   }, []);
 
   return (
-    <div className="game">
+    <div className={locked ? "game" : "game in-menu"}>
       <Canvas
         shadows="soft"
         dpr={1}
         camera={{ fov: 70, near: 0.03, far: 60, position: [0, CHILD.eye, 0] }}
       >
         <Player spawn={[4.5, 0.06, 0]} yaw={Math.PI / 2} />
+        <Menu />
         <Stats />
         <House />
         <Outside />
@@ -117,12 +131,9 @@ export default function Game() {
         <path d="M913.966 339.551L887.445 82.5513C883.499 44.3138 851.282 15.25 812.841 15.25H588.159C549.718 15.25 517.501 44.3138 513.555 82.5514L487.034 339.551C482.47 383.783 517.172 422.25 561.638 422.25H839.362C883.828 422.25 918.53 383.783 913.966 339.551Z" />
         <path d="M1401 324.534V100.638C1401 61.3707 1370.71 28.7511 1331.55 25.8435L1070.49 6.4595C1024.72 3.06052 986.656 41.2113 990.16 86.9798L1011.02 359.347C1014.28 401.941 1052.4 433.213 1094.81 428.077L1335.02 398.99C1372.68 394.43 1401 362.468 1401 324.534Z" />
       </svg>
-      {locked ? (
-        <div className="crosshair" />
-      ) : (
-        <div className="overlay">
-          <h1>La maison</h1>
-          <p>Cliquer pour jouer</p>
+      {locked && <div className="crosshair" />}
+      {!locked && settings && (
+        <div className="overlay settings" onClick={closeSettings}>
           <div className="menu" onClick={(e) => e.stopPropagation()}>
             <button className={sketch ? "toggle on" : "toggle"} onClick={toggleSketch}>
               <span>Filtre dessin</span>
@@ -132,6 +143,9 @@ export default function Game() {
               <span>Contraste</span>
               <input type="range" min={0} max={1} step={0.01} value={contrast} onChange={changeContrast} />
             </label>
+            <button className="toggle back" onClick={closeSettings}>
+              <span>Retour</span>
+            </button>
           </div>
           <p className="keys">ZQSD / flèches : marcher · Maj : courir · Espace : sauter · A : pointe des pieds · C : s'accroupir · souris : regarder · E / clic : porte, attraper · Échap : pause</p>
         </div>

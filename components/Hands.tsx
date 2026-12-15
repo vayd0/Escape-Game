@@ -103,6 +103,13 @@ const FING = [
 ];
 
 const SHOULDER: V3 = [2.2, -3.4, 0.4];
+const ARM_MAX = 5.8;
+function clampArm(h: V3, s: V3) {
+  const d = Math.hypot(h[0] - s[0], h[1] - s[1], h[2] - s[2]);
+  if (d <= ARM_MAX) return;
+  const f = ARM_MAX / d;
+  for (let i = 0; i < 3; i++) h[i] = s[i] + (h[i] - s[i]) * f;
+}
 const GRIP = new THREE.Vector3(0.2, -0.25, 0.3);
 const PINCH = new THREE.Vector3(0.3, -0.8, -1.2);
 const PO = [0.7, 0.9, -1.1];
@@ -285,6 +292,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const hp: V3 = [1.4 * (0.72 - sm[0] * 0.12 + sway + bx), 1.4 * (-2.6 + ease * 1.62 + sm[1] * 0.08 + by), 1.4 * (-2.1 - ease * 0.15)];
     const gw = Math.max(reach, hold);
     hp[0] += (kt.x - hp[0]) * gw; hp[1] += (kt.y - hp[1]) * gw; hp[2] += (kt.z - hp[2]) * gw;
+    clampArm(hp, SHOULDER);
     const pz = two;
     const D = game.press ? [0, 0.2 - camE.setFromQuaternion(camera.quaternion, "YXZ").x, 0] : PO;
     place(W, 0, hp, (-0.25 - sm[0] * 0.08 + 0.1 * gw) * (1 - pz) + D[0] * pz, (0.85 - 0.4 * gw) * (1 - pz) + D[1] * pz, (-0.3 + sway + 0.2 * gw) * (1 - pz) + D[2] * pz, false);
@@ -299,8 +307,9 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     if (two > 0.01) {
       const kl = camera.worldToLocal(knob.current.copy(game.gripL)).multiplyScalar(10);
       const hl: V3 = [-1.0 + (kl.x - PP.x + 1.0) * two, -4.5 + (kl.y + PP.y + 4.5) * two, -2.1 + (kl.z + PP.z + 2.1) * two];
-      place(W2, 0, hl, -(-0.25 + (D[0] + 0.25) * two), 0.85 + (D[1] - 0.85) * two, -(-0.3 + (D[2] + 0.3) * two), true);
       const S2: V3 = [-SHOULDER[0], SHOULDER[1], SHOULDER[2]];
+      clampArm(hl, S2);
+      place(W2, 0, hl, -(-0.25 + (D[0] + 0.25) * two), 0.85 + (D[1] - 0.85) * two, -(-0.3 + (D[2] + 0.3) * two), true);
       const mx = W2[0] * S2[0] + W2[4] * S2[1] + W2[8] * S2[2] + W2[12];
       const my = W2[1] * S2[0] + W2[5] * S2[1] + W2[9] * S2[2] + W2[13];
       const mz = W2[2] * S2[0] + W2[6] * S2[1] + W2[10] * S2[2] + W2[14];

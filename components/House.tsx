@@ -445,7 +445,7 @@ export default function House() {
     const fr = fishRef.current;
     const hkRing = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 24), new THREE.MeshStandardMaterial({ color: 0xe8423a, roughness: 0.35 }));
     hkRing.rotation.x = Math.PI / 2;
-    const hkLine = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 1.6, 5).translate(0, 0.8 + 0.044, 0), new THREE.MeshBasicMaterial({ color: 0xf4f1ea }));
+    const hkLine = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 4, 5).translate(0, 2, 0), new THREE.MeshBasicMaterial({ color: 0xf4f1ea }));
     fr.hook.add(hkRing, hkLine);
     fr.hook.traverse((o) => { o.frustumCulled = false; });
     fr.hook.position.set(0, -50, 0);

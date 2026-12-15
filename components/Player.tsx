@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
-import type { PointerLockControls as PLC } from "three-stdlib";
+import { useEffect, useMemo, useRef, type ComponentRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { PointerLockControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -20,7 +19,7 @@ const CROUCH_RAYS = [0.35, 0.5];
 const UP = new THREE.Vector3(0, 1, 0);
 
 export default function Player({ spawn = [0, 0.06, 0] as [number, number, number], yaw = 0 }) {
-  const plc = useRef<PLC>(null);
+  const plc = useRef<ComponentRef<typeof PointerLockControls>>(null);
   useEffect(() => {
     game.lock = () => plc.current?.lock();
   }, []);

@@ -28,8 +28,41 @@ type Drawer = { knob: THREE.Object3D; ang?: number; at?: number; group: THREE.Gr
 
 type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; mobile: THREE.Group; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; fridge: { low: THREE.Object3D; high: THREE.Object3D }; vase: { mesh: THREE.Mesh; shards: THREE.Mesh[]; label: THREE.Mesh; bowl: THREE.Object3D }; mice: THREE.Group[]; keys: { id: string; g: THREE.Group }[]; dispose: () => void };
 
+const ROOMS: [number, number[][]][] = [
+  [3, [[392, 78, 991, 506], [392, 506, 779, 604]]],
+  [4, [[991, 78, 1281, 306]]],
+  [5, [[991, 306, 1281, 511]]],
+  [6, [[88, 251, 392, 511]]],
+  [7, [[78, 78, 392, 251]]],
+];
+const CELLAR = 8;
+const LINKS: [number, number, number][] = [[3, 7, 1], [3, 4, 2], [3, 5, 3], [3, 6, 4], [7, CELLAR, -1]];
+const px = (x: number) => x / K + 690, pz = (z: number) => z / K + 300;
+const roomOf = (b: THREE.Box3) => {
+  if (b.max.y < -0.2) return CELLAR;
+  if (b.min.y < -0.3) return 0;
+  const x0 = px(b.min.x), x1 = px(b.max.x), z0 = pz(b.min.z), z1 = pz(b.max.z);
+  for (const [id, rs] of ROOMS) for (const r of rs) if (x0 >= r[0] + 6 && x1 <= r[2] - 6 && z0 >= r[1] + 6 && z1 <= r[3] - 6) return id;
+  return 0;
+};
+const roomAt = (p: THREE.Vector3) => {
+  if (p.y < -0.5) return CELLAR;
+  const x = px(p.x), z = pz(p.z);
+  for (const [id, rs] of ROOMS) for (const r of rs) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) return id;
+  return 0;
+};
+const roomBox = new THREE.Box3();
+const relayer = (o: THREE.Object3D) => {
+  const m = o as THREE.Mesh;
+  if (!m.isMesh || (m.layers.mask !== 1 && m.layers.mask !== 4)) return;
+  if ((m as THREE.InstancedMesh).isInstancedMesh) { const im = m as THREE.InstancedMesh; if (!im.boundingBox) im.computeBoundingBox(); roomBox.copy(im.boundingBox!); }
+  else { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); roomBox.copy(m.geometry.boundingBox!); }
+  const r = roomOf(roomBox.applyMatrix4(m.matrixWorld));
+  if (r) m.layers.set(r);
+};
+
 function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
-  const buckets = new Map<string, { mat: THREE.Material; mesh: THREE.Mesh; geos: THREE.BufferGeometry[] }>();
+  const buckets = new Map<string, { mat: THREE.Material; mesh: THREE.Mesh; room: number; geos: THREE.BufferGeometry[] }>();
   roots.forEach((root) =>
     root.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -45,19 +78,22 @@ function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
       out.setAttribute("uv", g.attributes.uv ?? new THREE.BufferAttribute(new Float32Array(n * 2), 2));
       out.applyMatrix4(m.matrixWorld);
       g = out;
-      const key = `${mat.uuid}|${m.layers.mask}|${m.castShadow}|${m.receiveShadow}`;
-      const b = buckets.get(key) ?? { mat, mesh: m, geos: [] };
+      g.computeBoundingBox();
+      const room = m.layers.mask === 1 || m.layers.mask === 4 ? roomOf(g.boundingBox!) : 0;
+      const key = `${mat.uuid}|${m.layers.mask}|${m.castShadow}|${m.receiveShadow}|${room}`;
+      const b = buckets.get(key) ?? { mat, mesh: m, room, geos: [] };
       b.geos.push(g);
       buckets.set(key, b);
       m.visible = false;
     }),
   );
   const group = new THREE.Group();
-  buckets.forEach(({ mat, mesh, geos }) => {
+  buckets.forEach(({ mat, mesh, room, geos }) => {
     const merged = new THREE.Mesh(mergeGeometries(geos), mat);
     merged.castShadow = mesh.castShadow;
     merged.receiveShadow = mesh.receiveShadow;
     merged.layers.mask = mesh.layers.mask;
+    if (room) merged.layers.set(room);
     merged.matrixAutoUpdate = false;
     group.add(merged);
     geos.forEach((g) => g.dispose());
@@ -120,6 +156,36 @@ export default function House() {
   };
   const hudIcon = useRef<THREE.Mesh | null>(null);
   const keysRef = useRef<{ id: string; g: THREE.Group }[]>([]);
+  const sunRef = useRef<THREE.DirectionalLight | null>(null);
+  const roomMask = useRef(-1);
+  useFrame(({ camera }) => {
+    const sun = sunRef.current, c = ctx.current;
+    if (!sun || !c) return;
+    const here = roomAt(camera.position);
+    let vis = 0;
+    if (!here) vis = 0x1f8;
+    else {
+      vis = 1 << here;
+      for (let grow = true; grow; ) {
+        grow = false;
+        for (const [a, b, di] of LINKS) {
+          const d = di >= 0 ? c.doors[di] : null;
+          const open = !d || d.target !== d.closed || Math.abs(wrap(d.group.rotation.y - d.closed)) > 0.01 || d.shake !== undefined;
+          if (!open) continue;
+          if (vis & (1 << a) && !(vis & (1 << b))) { vis |= 1 << b; grow = true; }
+          if (vis & (1 << b) && !(vis & (1 << a))) { vis |= 1 << a; grow = true; }
+        }
+      }
+    }
+    if (vis === roomMask.current) return;
+    roomMask.current = vis;
+    for (let l = 3; l <= CELLAR; l++) {
+      const on = !!(vis & (1 << l));
+      camera.layers[on ? "enable" : "disable"](l);
+      sun.shadow.camera.layers[on ? "enable" : "disable"](l);
+    }
+    gl.shadowMap.needsUpdate = true;
+  });
   const unlock = useRef<{ d: Door; k: THREE.Group; t0: number; sd: number } | null>(null);
   useFrame((state, delta) => {
     const ic = hudIcon.current;
@@ -223,7 +289,13 @@ export default function House() {
     hud.add(icon, new THREE.AmbientLight(0xffffff, 1.4), dirL);
     hudIcon.current = icon;
     keysRef.current = c.keys;
-    c.keys.forEach((k) => { const hk = k.g.clone(); hk.visible = false; k.g.userData.hud = hk; hud.add(hk); });
+    c.keys.forEach((k) => {
+      const hk = k.g.clone();
+      hk.visible = false;
+      hk.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const mt = (m.material as THREE.MeshStandardMaterial).clone(); mt.emissive.copy(mt.color).multiplyScalar(0.45); m.material = mt; } });
+      k.g.userData.hud = hk;
+      hud.add(hk);
+    });
     const warm = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, 4), ashMat);
     warm.position.set(0, -50, 0);
     warm.frustumCulled = false;
@@ -246,8 +318,14 @@ export default function House() {
     cave.target = cave.open;
     cave.group.rotation.y = cave.open;
     const merged = mergeStatic(added, skip);
+    const dyn = new Set<THREE.Object3D>([...skip].filter((o) => !o.userData.drawer));
+    st.meshes.forEach((o) => dyn.add(o));
+    added.forEach((root) => root.traverse((o) => { if (!dyn.has(o)) relayer(o); }));
     scene.add(merged);
     added.push(merged);
+    sunRef.current = (scene.getObjectByProperty("isDirectionalLight", true) as THREE.DirectionalLight) ?? null;
+    roomMask.current = -1;
+    tools.current.ray.layers.enableAll();
     const cb = cineRef.current.ball;
     cb.position.set(0, -50, 0);
     cb.castShadow = true;
@@ -256,6 +334,8 @@ export default function House() {
     gl.shadowMap.autoUpdate = false;
     gl.shadowMap.needsUpdate = true;
     return () => {
+      sunRef.current = null;
+      for (let l = 3; l <= CELLAR; l++) camera.layers.enable(l);
       gl.shadowMap.autoUpdate = true;
       c.dispose();
       added.forEach((o) => scene.remove(o));
@@ -388,12 +468,10 @@ export default function House() {
     const u = unlock.current;
     if (u) {
       const e = now - u.t0, S = THREE.MathUtils.smoothstep;
-      u.k.position.set(u.d.len - 0.07, 0.865, u.sd * (0.2 - 0.09 * S(e, 0, 0.35)));
-      u.k.rotation.set((u.sd * Math.PI) / 2, (Math.PI / 2) * S(e, 0.4, 0.75) * u.sd, 0);
+      u.k.position.set(u.d.len - 0.07, 0.866, u.sd * (0.2 - 0.125 * S(e, 0, 0.35)));
+      u.k.rotation.set((u.sd * Math.PI) / 2, -(Math.PI / 2) * S(e, 0.4, 0.75) * u.sd, 0);
       game.interact = false;
       if (e > 0.95) {
-        u.k.visible = false;
-        u.k.removeFromParent();
         u.d.lock = undefined;
         forced = u.d;
         unlock.current = null;

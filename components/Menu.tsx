@@ -131,6 +131,7 @@ export default function Menu() {
     const box = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o);
     const lb = box(f.low), hb = box(f.high);
     const ray = new THREE.Raycaster();
+    ray.layers.enableAll();
     const front = (o: THREE.Object3D, y: number, x: number) => {
       ray.set(new THREE.Vector3(x, y, lb.min.z - 0.3), new THREE.Vector3(0, 0, 1));
       return ray.intersectObject(o, true)[0]?.point.z ?? lb.min.z;

@@ -115,7 +115,7 @@ export default function House() {
     const ic = hudIcon.current;
     if (!ic || game.menu > 0.5 || !game.started) return;
     const { width: w, height: h } = state.size;
-    ic.position.set(1 - (2 * 42) / w, -1 + (2 * 144) / h, 0.5).unproject(camera).sub(camera.position).normalize().multiplyScalar(0.25).add(camera.position);
+    ic.position.set(1 - (2 * 82) / w, -1 + (2 * 144) / h, 0.5).unproject(camera).sub(camera.position).normalize().multiplyScalar(0.25).add(camera.position);
     ic.quaternion.copy(camera.quaternion);
     const tt = state.clock.elapsedTime;
     ic.rotateZ(-0.38);

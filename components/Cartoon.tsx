@@ -46,16 +46,16 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float l = pow(max(lum(c), 0.0), 1.0 / 2.2);
 
   float z0 = lz(uvB);
-  vec2 o = texelSize * (1.8 + 0.8 * vnoise(sp * 30.0 + st)) * px;
+  vec2 o = texelSize * (2.2 + 0.8 * vnoise(sp * 30.0 + st)) * px;
   float zl = lz(uvB - vec2(o.x, 0.0)), zr = lz(uvB + vec2(o.x, 0.0)), zd = lz(uvB - vec2(0.0, o.y)), zu = lz(uvB + vec2(0.0, o.y));
   float dz = max(max(abs(zl - z0), abs(zr - z0)), max(abs(zd - z0), abs(zu - z0)));
   float lap = abs(zl + zr + zd + zu - 4.0 * z0);
-  float edgeD = smoothstep(0.03, 0.08, dz / max(z0, 0.2)) + smoothstep(0.015, 0.05, lap / max(z0, 0.2)) * 0.7;
+  float edgeD = smoothstep(0.02, 0.06, dz / max(z0, 0.2)) + smoothstep(0.01, 0.035, lap / max(z0, 0.2));
   float ll = lum(samp(uvB - vec2(o.x, 0.0))), lr = lum(samp(uvB + vec2(o.x, 0.0))), ld = lum(samp(uvB - vec2(0.0, o.y))), lu = lum(samp(uvB + vec2(0.0, o.y)));
   float edgeC = smoothstep(0.08, 0.18, max(abs(lr - ll), abs(lu - ld)));
   float far = smoothstep(9.0, 22.0, z0);
-  float ink = clamp(max(edgeD, edgeC * 0.55), 0.0, 1.0) * (1.0 - far * 0.7);
-  ink *= 0.72 + 0.28 * vnoise(gl_FragCoord.xy * 0.35 / px + st * 13.0);
+  float ink = clamp(max(edgeD, edgeC * 0.7), 0.0, 1.0) * (1.0 - far * 0.5);
+  ink *= 0.85 + 0.15 * vnoise(gl_FragCoord.xy * 0.35 / px + st * 13.0);
 
   vec2 fc = gl_FragCoord.xy / px;
   float wob = (vnoise(fc * 0.012 + st * 0.7) - 0.5) * 0.45 + (vnoise(fc * 0.06) - 0.5) * 0.12;
@@ -69,15 +69,14 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   hatch *= 0.7 + 0.3 * vnoise(fc * 0.12 + st);
 
   float grain = vnoise(fc * 0.9) * 0.6 + vnoise(fc * 0.18 + 3.0) * 0.4;
-  float lt = pow(max(l, 0.0), 0.8);
-  float lq = (floor(lt * 3.0) + smoothstep(0.3, 0.7, fract(lt * 3.0))) / 3.0;
+  float lq = (floor(l * 4.0) + smoothstep(0.3, 0.7, fract(l * 4.0))) / 4.0;
+  vec3 base = c * pow((lq + 0.05) / (l + 0.05), 2.2);
+  base = max(mix(vec3(lum(base)), base, 1.1), 0.0);
+  base = mix(base, base * uPaper, 0.5) * (0.97 + grain * 0.05);
   vec3 hue = c / max(max(c.r, max(c.g, c.b)), 0.04);
-  hue = mix(vec3(dot(hue, vec3(0.333))), hue, 0.85);
-  vec3 base = hue * mix(0.62, 1.0, lq);
-  base = mix(base, vec3(1.0), 0.18) * uPaper * (0.95 + grain * 0.06);
-  vec3 shadeCol = hue * 0.42 * mix(vec3(1.0), uInk * 3.0, 0.25);
-  vec3 lineCol = mix(hue * 0.22, uInk, 0.45);
-  c = mix(base, shadeCol, hatch * 0.6);
+  vec3 shadeCol = base * 0.45 + hue * 0.05;
+  vec3 lineCol = mix(hue * 0.1, uInk, 0.75);
+  c = mix(base, shadeCol, hatch * 0.55);
   c = mix(c, lineCol, ink);
 
   vec2 dv = uv - 0.5;
@@ -94,7 +93,7 @@ class SketchEffect extends Effect {
       attributes: EffectAttribute.CONVOLUTION | EffectAttribute.DEPTH,
       uniforms: new Map<string, Uniform>([
         ["uDark", new Uniform(0)],
-        ["uInk", new Uniform(new Vector3(0.027, 0.022, 0.22))],
+        ["uInk", new Uniform(new Vector3(0.02, 0.018, 0.02))],
         ["uPaper", new Uniform(new Vector3(1.0, 0.98, 0.95))],
       ]),
     });

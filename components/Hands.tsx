@@ -107,7 +107,7 @@ const GRIP = new THREE.Vector3(0.2, -0.25, 0.3);
 const PINCH = new THREE.Vector3(0.3, -0.8, -1.2);
 const PO = [0.7, 0.9, -1.1];
 const PRESS = new THREE.Vector3(0.3, -0.8, -1.2);
-const PRO = [0, 1.45, 0];
+const camE = new THREE.Euler();
 
 const POSES: Record<string, Pose> = {
   rest: { f: [[0.22, 0.32, 0.2], [0.28, 0.38, 0.24], [0.34, 0.44, 0.28], [0.42, 0.5, 0.32]], t: [0.1, 0.2, 0.2], spread: 1.0 },
@@ -286,7 +286,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const gw = Math.max(reach, hold);
     hp[0] += (kt.x - hp[0]) * gw; hp[1] += (kt.y - hp[1]) * gw; hp[2] += (kt.z - hp[2]) * gw;
     const pz = two;
-    const D = game.press ? PRO : PO;
+    const D = game.press ? [0, 0.2 - camE.setFromQuaternion(camera.quaternion, "YXZ").x, 0] : PO;
     place(W, 0, hp, (-0.25 - sm[0] * 0.08 + 0.1 * gw) * (1 - pz) + D[0] * pz, (0.85 - 0.4 * gw) * (1 - pz) + D[1] * pz, (-0.3 + sway + 0.2 * gw) * (1 - pz) + D[2] * pz, false);
     const lx = W[0] * SHOULDER[0] + W[4] * SHOULDER[1] + W[8] * SHOULDER[2] + W[12];
     const ly = W[1] * SHOULDER[0] + W[5] * SHOULDER[1] + W[9] * SHOULDER[2] + W[13];

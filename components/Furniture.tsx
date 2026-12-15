@@ -4,6 +4,8 @@ import { useLayoutEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { SimplifyModifier } from "three/examples/jsm/modifiers/SimplifyModifier.js";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { planX, planZ } from "@/lib/buildHouse";
 import { game } from "@/lib/game";
 
@@ -11,6 +13,24 @@ const FLOOR = 0.06;
 const H = Math.PI / 2;
 const m = (id: string) => `/models/${id}/${id}_1k.gltf`;
 const hidden = new THREE.MeshBasicMaterial({ visible: false });
+const LOD_IDS = new Set(["potted_plant_02", "bar_chair_round_01"]);
+const LOD_FAR = 7;
+const lodCache = new Map<THREE.BufferGeometry, Promise<THREE.BufferGeometry>>();
+const simplified = (src: THREE.BufferGeometry) => {
+  let p = lodCache.get(src);
+  if (!p) {
+    const g = src.clone();
+    g.deleteAttribute("normal");
+    g.deleteAttribute("tangent");
+    const welded = mergeVertices(g, 1e-4);
+    p = new SimplifyModifier().modify(welded, Math.floor(welded.attributes.position.count * 0.8)).then((out) => {
+      out.computeVertexNormals();
+      return out;
+    });
+    lodCache.set(src, p);
+  }
+  return p;
+};
 
 type Item = { id: string; at: [number, number]; y?: number; r?: number; s?: number; solid?: boolean; tint?: number; plain?: boolean };
 
@@ -39,8 +59,17 @@ function Model({ id, at, y = FLOOR, r = 0, s = 1, solid = true, tint, plain }: I
       if (plain) { mat.map = null; mat.normalScale.setScalar(0.35); mat.roughness = 0.9; }
       mesh.material = mat;
     });
-    return o;
-  }, [scene, tint, plain]);
+    if (!LOD_IDS.has(id)) return o;
+    const lod = new THREE.LOD();
+    const far = o.clone(true);
+    lod.addLevel(o, 0);
+    lod.addLevel(far, LOD_FAR);
+    far.traverse((c) => {
+      const mesh = c as THREE.Mesh;
+      if (mesh.isMesh) simplified(mesh.geometry).then((g) => { mesh.geometry = g; });
+    });
+    return lod;
+  }, [scene, tint, plain, id]);
 
   useLayoutEffect(() => {
     gl.shadowMap.needsUpdate = true;

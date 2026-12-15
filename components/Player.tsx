@@ -5,6 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { PointerLockControls } from "@react-three/drei";
 import * as THREE from "three";
 import { CHILD, game } from "@/lib/game";
+import { binds } from "@/lib/keys";
 
 const KEYS: Record<string, [number, number]> = {
   KeyW: [0, 1], ArrowUp: [0, 1],
@@ -45,15 +46,17 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     camera.rotation.set(0, yaw, 0, "YXZ");
     const kd = (e: KeyboardEvent) => {
       s.pressed.add(e.code);
-      if (e.code === "KeyE" && game.locked && !e.repeat) {
+      if (e.code === binds.interact) game.interactDown = true;
+      if (e.code === binds.interact && game.locked && !e.repeat) {
         game.interact = true;
       }
-      if (e.code === "ShiftLeft" || e.code === "ShiftRight") s.run = true;
-      if (e.code === "Space" && game.locked && !e.repeat && s.vy === 0 && performance.now() > game.busy) s.vy = 1.1;
+      if (e.code === binds.run || e.code === "ShiftRight") s.run = true;
+      if (e.code === binds.jump && game.locked && !e.repeat && s.vy === 0 && performance.now() > game.busy) s.vy = 1.3;
     };
     const ku = (e: KeyboardEvent) => {
       s.pressed.delete(e.code);
-      if (e.code === "ShiftLeft" || e.code === "ShiftRight") s.run = false;
+      if (e.code === binds.interact) game.interactDown = false;
+      if (e.code === binds.run || e.code === "ShiftRight") s.run = false;
     };
     const md = (e: MouseEvent) => {
       if (e.button !== 0 || !game.locked) return;
@@ -65,6 +68,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       s.pressed.clear();
       s.run = false;
       game.grab = false;
+      game.interactDown = false;
     };
     window.addEventListener("keydown", kd);
     window.addEventListener("keyup", ku);
@@ -114,6 +118,49 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     const yawNow = s.euler.y;
     const fwdX = -Math.sin(yawNow), fwdZ = -Math.cos(yawNow);
     const standT = (performance.now() - game.standStart) / 700;
+    const peekT = (performance.now() - game.peekEnd) / 650;
+    if (game.peek || peekT < 1) {
+      const ez = (x: number) => { const c = THREE.MathUtils.clamp(x, 0, 1); return c * c * (3 - 2 * c); };
+      const k = 1 - Math.exp(-dt * 8);
+      const yaw = game.peekYaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      const t = (performance.now() - game.peekStart) / 1000;
+      let eyeOff = -0.36, lean = 0;
+      s.euler.y += Math.atan2(Math.sin(yaw - s.euler.y), Math.cos(yaw - s.euler.y)) * k;
+      if (game.peek && t < 0.5) {
+        const a = ez(t / 0.5);
+        s.feet.lerpVectors(game.peekFrom, game.peekPos, a);
+        s.euler.x += (-0.6 - s.euler.x) * k;
+      } else if (game.peek) {
+        const b = ez((t - 0.5) / 0.75);
+        s.feet.copy(game.peekPos);
+        s.euler.x = -0.6 + 0.66 * b;
+        s.euler.z = 0.38 * b + Math.sin(t * 1.3) * 0.015 * b;
+        eyeOff = -0.36 - 0.34 * b;
+        lean = 0.36 * b;
+      } else {
+        const d = ez(peekT);
+        s.feet.copy(game.peekPos);
+        s.euler.x = 0.06 - 0.36 * d;
+        s.euler.z = 0.38 * (1 - d);
+        eyeOff = -0.7 + 0.34 * d - Math.sin(d * Math.PI) * 0.04;
+        lean = 0.36 * (1 - d);
+      }
+      game.holding = game.press = game.peek && t > 0.4 && t < 1.05;
+      if (game.holding) {
+        game.handle.set(game.peekPos.x + fx * 0.3 - fz * 0.16, game.peekPos.y + 0.045, game.peekPos.z + fz * 0.3 + fx * 0.16);
+        game.gripL.set(game.peekPos.x + fx * 0.3 + fz * 0.16, game.peekPos.y + 0.045, game.peekPos.z + fz * 0.3 - fx * 0.16);
+      }
+      s.vel.set(0, 0, 0);
+      s.vy = 0;
+      camera.quaternion.setFromEuler(s.euler);
+      game.crouch = true;
+      game.speed = 0;
+      s.eyeY += (s.feet.y + CHILD.eye + eyeOff - s.eyeY) * Math.min(1, dt * 14);
+      camera.position.set(s.feet.x + fx * lean, s.eyeY, s.feet.z + fz * lean);
+      s.lastYaw = s.euler.y;
+      s.lastPitch = s.euler.x;
+      return;
+    }
     if (game.sit || standT < 1) {
       const ez = (x: number) => { const c = THREE.MathUtils.clamp(x, 0, 1); return c * c * (3 - 2 * c); };
       const k = 1 - Math.exp(-dt * 7);
@@ -189,13 +236,13 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       s.euler.x += (tp - s.euler.x) * kk;
       camera.quaternion.setFromEuler(s.euler);
     }
-    const want = game.holding || s.pressed.has("KeyC") || s.pressed.has("ControlLeft");
+    const want = game.holding || s.pressed.has(binds.crouch) || s.pressed.has("ControlLeft");
     if (!want && game.crouch) {
       s.ray.set(s.tmp.set(s.feet.x, s.feet.y + 0.3, s.feet.z), UP);
       s.ray.far = 0.75;
       game.crouch = s.ray.intersectObjects(s.near, false).length > 0;
     } else game.crouch = want;
-    game.tip = !game.crouch && s.pressed.has("KeyQ");
+    game.tip = !game.crouch && s.pressed.has(binds.tip);
     const speed = game.locked && len > 0 && !busy ? (game.crouch ? CHILD.walk * 0.5 : game.tip ? CHILD.walk * 0.6 : s.run ? CHILD.run : CHILD.walk) : 0;
     if (len > 0) { wx /= len; wz /= len; }
     let spd = speed;

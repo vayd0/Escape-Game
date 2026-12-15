@@ -199,17 +199,21 @@ export default function House() {
     if (!hit && !st.held && !game.crouch && !game.sit) {
       SEATS.forEach((q, i) => { if (!sofaHit && ray.ray.intersectBox(q.box, tmpV) && tmpV.distanceTo(camera.position) < 1.8) { sofaHit = true; seatI = i; } });
     }
+    let peekHit = false;
+    if (!hit && !st.held && game.crouch && !game.sit && !game.peek) {
+      SEATS.forEach((q, i) => { if (!peekHit && ray.ray.intersectBox(q.box, tmpV) && tmpV.distanceTo(camera.position) < 1.6) { peekHit = true; seatI = i; } });
+    }
     const SQ = SEATS[seatI];
     if (sofaHit) sofaMid.set(SQ.x + SQ.sit - 0.05, 0.62, THREE.MathUtils.clamp(tmpV.z, SQ.z - SQ.L + 0.3, SQ.z + SQ.L - 0.3));
     const looked = st.held || onStool ? st : door ?? drw;
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.target === door.closed && door.pending === undefined);
     if (st.held || onStool) game.hint = game.locked;
-    if ((sofaHit && free) || game.sit) game.hint = game.locked;
-    game.hintText = game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : st.held ? "Lâcher" : onStool ? "Attraper" : drw && drw.target ? "Fermer" : "Ouvrir";
+    if ((sofaHit && free) || (peekHit && free) || game.sit || game.peek) game.hint = game.locked;
+    game.hintText = game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : st.held ? "Lâcher" : onStool ? "Attraper" : drw && drw.target ? "Fermer" : "Ouvrir";
     game.hintOff = !!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1);
-    if (game.hint && !looked && (sofaHit || game.sit)) {
-      if (game.sit) game.hintPos.set(0, -0.7, 0); else game.hintPos.copy(sofaMid).project(camera);
+    if (game.hint && !looked && (sofaHit || game.sit || peekHit || game.peek)) {
+      if (game.sit || game.peek) game.hintPos.set(0, -0.7, 0); else if (peekHit) game.hintPos.copy(tmpV).setY(Math.max(tmpV.y, 0.3)).project(camera); else game.hintPos.copy(sofaMid).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
     }
     if (game.hint && looked) {
@@ -219,9 +223,36 @@ export default function House() {
       game.hintTilt[0] = Math.atan2(dir.x * nz - dir.z * nx, -(dir.x * nx + dir.z * nz)) * s * 0.05;
       game.hintTilt[1] = dir.y * 0.05;
     }
+    const doorReady = !!door && looked === door && game.hint && !game.sit && !game.peek;
+    game.hintHold = doorReady;
+    if (!game.interactDown) game.holdLock = false;
+    if (doorReady && game.interactDown && !game.holdLock) game.hold = Math.min(1, game.hold + delta / 0.5);
+    else game.hold = Math.max(0, game.hold - delta * 4);
+    if (doorReady) {
+      game.interact = false;
+      if (game.hold >= 1) { game.hold = 0; game.holdLock = true; game.interact = true; }
+    }
     if (game.interact) {
       game.interact = false;
-      if (game.sit) {
+      if (game.peek) {
+        if (performance.now() - game.peekStart > 1300) {
+          game.peek = false;
+          game.peekEnd = performance.now();
+        }
+      } else if (peekHit && free) {
+        const dx = feet.x - SQ.x, dz = feet.z - SQ.z;
+        const sideX = Math.abs(dx) - SQ.D > Math.abs(dz) - SQ.L;
+        const nx = sideX ? Math.sign(dx) || 1 : 0, nz = sideX ? 0 : Math.sign(dz) || 1;
+        game.peekFrom.copy(feet);
+        game.peekPos.set(
+          sideX ? SQ.x + nx * (SQ.D + 0.3) : THREE.MathUtils.clamp(feet.x, SQ.x - SQ.D + 0.2, SQ.x + SQ.D - 0.2),
+          feet.y,
+          sideX ? THREE.MathUtils.clamp(feet.z, SQ.z - SQ.L + 0.25, SQ.z + SQ.L - 0.25) : SQ.z + nz * (SQ.L + 0.3),
+        );
+        game.peekYaw = Math.atan2(nx, nz);
+        game.peek = true;
+        game.peekStart = performance.now();
+      } else if (game.sit) {
         if (performance.now() - game.sitStart > (game.sitApproach + 1.15) * 1000) {
           game.sit = false;
           game.standStart = performance.now();
@@ -256,6 +287,7 @@ export default function House() {
         game.sitApproach = Math.max(0.45, len / 1.3);
       } else if (st.held) {
         st.held = false;
+        game.press = false;
         c.stool.rotation.x = c.stool.rotation.z = 0;
         c.stool.position.y = 0;
         game.holding = false;
@@ -365,13 +397,19 @@ export default function House() {
         c.stool.updateMatrixWorld(true);
       }
       st.meshes.forEach((o) => (o.userData.held = !blockedStool));
-      const sd = wrap(-st.ang), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-      const low = Math.abs(sd) > 2.4, back = Math.abs(sd) < 0.7;
-      if (low || back) { game.handle.set(0.19, low ? 0.255 : 0.495, low ? -0.2 : 0.2); game.gripL.set(-0.19, game.handle.y, game.handle.z); }
-      else { game.handle.set(Math.sign(sd) * 0.15, 0.495, 0.17); game.gripL.set(Math.sign(sd) * 0.15, 0.495, -0.17); }
+      c.stool.worldToLocal(tmpV.copy(feet));
+      const pl = Math.hypot(tmpV.x, tmpV.z - 0.1) || 1, ux = tmpV.x / pl, uz = (tmpV.z - 0.1) / pl;
+      const ex = Math.abs(ux) > 1e-3 ? 0.17 / Math.abs(ux) : 1e9, ezz = Math.abs(uz) > 1e-3 ? 0.08 / Math.abs(uz) : 1e9, e = Math.min(ex, ezz);
+      const hx = ux * e, hz = 0.1 + uz * e;
+      const sx = Math.abs(ux) > Math.abs(uz) ? 0 : 0.13, sz = Math.abs(ux) > Math.abs(uz) ? 0.07 : 0;
+      st.dist += (Math.max(0.28, 0.34 + hx * ux + hz * uz) - st.dist) * (1 - Math.exp(-delta * 4));
+      game.handle.set(hx + sx, 0.54, hz + sz);
+      game.gripL.set(hx - sx, 0.54, hz - sz);
       c.stool.localToWorld(game.handle);
       c.stool.localToWorld(game.gripL);
+      const rx = Math.cos(yaw), rz = -Math.sin(yaw);
       if ((game.handle.x - game.gripL.x) * rx + (game.handle.z - game.gripL.z) * rz < 0) { tmpV.copy(game.handle); game.handle.copy(game.gripL); game.gripL.copy(tmpV); }
+      game.press = true;
       st.idx.forEach((i) => game.boxes[i].setFromObject(game.colliders[i]));
     }
     const ad = activeDrawer.current;

@@ -12,10 +12,14 @@ import Furniture from "./Furniture";
 import Outside from "./Outside";
 import Cartoon from "./Cartoon";
 import { CHILD, game } from "@/lib/game";
+import { binds, keyIcon, keyLabel } from "@/lib/keys";
 
 function Hint() {
   const el = useRef<HTMLDivElement>(null);
   const txt = useRef<HTMLSpanElement>(null);
+  const icon = useRef<HTMLImageElement>(null);
+  const cap = useRef<HTMLSpanElement>(null);
+  const ring = useRef<SVGCircleElement>(null);
   useEffect(() => {
     let id = 0;
     const tick = () => {
@@ -23,17 +27,34 @@ function Hint() {
       s.opacity = game.hint ? "1" : "0";
       txt.current!.textContent = game.hintText;
       el.current!.classList.toggle("off", game.hintOff);
+      el.current!.classList.toggle("hold", game.hintHold);
+      const src = keyIcon(binds.interact, game.interactDown && game.hint);
+      if (src && icon.current!.getAttribute("src") !== src) icon.current!.src = src;
+      icon.current!.style.display = src ? "" : "none";
+      cap.current!.style.display = src ? "none" : "";
+      cap.current!.textContent = keyLabel(binds.interact);
+      ring.current!.style.strokeDashoffset = `${100 - game.hold * 100}`;
       if (game.hint) {
         s.left = `${(game.hintPos.x + 1) * 50}%`;
         s.top = `${(1 - game.hintPos.y) * 50}%`;
-        s.transform = `translate(-50%, -50%) perspective(400px) rotateY(${game.hintTilt[0]}rad) rotateX(${game.hintTilt[1]}rad)`;
+        s.transform = `translate(-50%, -50%) perspective(400px) rotateY(${game.hintTilt[0]}rad) rotateX(${game.hintTilt[1]}rad) rotate(-1.5deg)`;
       }
       id = requestAnimationFrame(tick);
     };
     tick();
     return () => cancelAnimationFrame(id);
   }, []);
-  return <div ref={el} className="hint"><span>E</span><span ref={txt}>Ouvrir</span><em>Trop haut</em></div>;
+  return (
+    <div ref={el} className="hint">
+      <span className="key">
+        <svg viewBox="0 0 100 100"><circle className="track" cx="50" cy="50" r="44" /><circle ref={ring} className="fill" cx="50" cy="50" r="44" pathLength={100} /></svg>
+        <img ref={icon} alt="" />
+        <span ref={cap} className="cap" />
+      </span>
+      <span ref={txt} className="lbl">Ouvrir</span>
+      <em>Trop haut</em>
+    </div>
+  );
 }
 
 export default function Game() {

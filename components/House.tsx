@@ -52,6 +52,22 @@ const roomAt = (p: THREE.Vector3) => {
   return 0;
 };
 const roomBox = new THREE.Box3();
+const shineT = { value: 0 };
+const shineOn = { value: 1 };
+const shineShards = { value: 0 };
+const shineClone = (src: THREE.Material, k: { value: number }) => {
+  const m = src.clone();
+  const prev = src.onBeforeCompile, prevKey = src.customProgramCacheKey.bind(src);
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(src, sh, r);
+    sh.uniforms.uShineT = shineT;
+    sh.uniforms.uShineK = k;
+    sh.vertexShader = "varying vec3 vShineW;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvShineW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.fragmentShader = "uniform float uShineT;\nuniform float uShineK;\nvarying vec3 vShineW;\n" + sh.fragmentShader.replace("#include <dithering_fragment>", "float shS = fract(dot(vShineW, vec3(1.4, 2.2, 0.9)) - uShineT * 0.55);\nfloat shB = smoothstep(0.0, 0.05, shS) * (1.0 - smoothstep(0.05, 0.13, shS));\ngl_FragColor.rgb += vec3(1.0, 0.96, 0.85) * shB * 0.55 * uShineK;\n#include <dithering_fragment>");
+  };
+  m.customProgramCacheKey = () => prevKey() + "|shine";
+  return m;
+};
 const relayer = (o: THREE.Object3D) => {
   const m = o as THREE.Mesh;
   if (!m.isMesh || (m.layers.mask !== 1 && m.layers.mask !== 4)) return;
@@ -158,6 +174,10 @@ export default function House() {
   const keysRef = useRef<{ id: string; g: THREE.Group }[]>([]);
   const sunRef = useRef<THREE.DirectionalLight | null>(null);
   const torchRef = useRef<{ g: THREE.Group; light: THREE.SpotLight } | null>(null);
+  useFrame(({ clock }) => {
+    shineT.value = clock.elapsedTime;
+    shineShards.value = cineRef.current.done ? 1 : 0;
+  });
   const roomMask = useRef(-1);
   useFrame(({ camera }) => {
     const sun = sunRef.current, c = ctx.current;
@@ -337,6 +357,17 @@ export default function House() {
     scene.add(tl, tl.target);
     added.push(tl, tl.target);
     torchRef.current = { g: c.keys.find((q) => q.id === "torch")!.g, light: tl };
+    const shineCache = new Map<string, THREE.Material>();
+    const shine = (root: THREE.Object3D, k: { value: number }) => root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || Array.isArray(m.material)) return;
+      const key = m.material.uuid + (k === shineShards ? "s" : "k");
+      if (!shineCache.has(key)) shineCache.set(key, shineClone(m.material, k));
+      m.userData.baseMat = m.material;
+      m.material = shineCache.get(key)!;
+    });
+    c.vase.shards.forEach((sh) => shine(sh, shineShards));
+    c.keys.forEach((q) => shine(q.g, shineOn));
     const cb = cineRef.current.ball;
     cb.position.set(0, -50, 0);
     cb.castShadow = true;
@@ -481,6 +512,7 @@ export default function House() {
     game.carry = !!held && !game.cine;
     if (held) {
       if (held.parent !== scene) scene.attach(held);
+      if (!held.userData.inHand) held.traverse((o) => { if (o.userData.baseMat) (o as THREE.Mesh).material = o.userData.baseMat; });
       held.userData.inHand = true;
       held.visible = true;
       const torch = heldId === "torch";
@@ -637,6 +669,7 @@ export default function House() {
             game.hand = -1;
             d.group.add(k);
             k.scale.setScalar(1.2);
+            k.traverse((o) => { if (o.userData.baseMat) (o as THREE.Mesh).material = o.userData.baseMat; });
             k.visible = true;
             unlock.current = { d, k, t0: now, sd };
           }

@@ -60,18 +60,20 @@ function Hint() {
 
 function FpsCap() {
   const advance = useThree((s) => s.advance);
+  const clock = useThree((s) => s.clock);
   useEffect(() => {
     const step = 1000 / 60;
     let id = 0, last = 0;
     const tick = (t: number) => {
       id = requestAnimationFrame(tick);
       if (t - last < step - 1) return;
+      if (t - last > step * 3) clock.elapsedTime = (t - step) / 1000;
       last = t - last > step * 3 ? t : last + step;
-      advance(t);
+      advance(t / 1000);
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [advance]);
+  }, [advance, clock]);
   return null;
 }
 

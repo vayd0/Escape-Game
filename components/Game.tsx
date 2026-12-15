@@ -27,6 +27,7 @@ function Hint() {
       s.opacity = game.hint ? "1" : "0";
       txt.current!.textContent = game.hintText;
       el.current!.classList.toggle("off", game.hintOff);
+      el.current!.classList.toggle("locked", game.hintLocked);
       el.current!.classList.toggle("hold", game.hintHold);
       const src = keyIcon(binds.interact, game.interactDown && game.hint);
       if (src && icon.current!.getAttribute("src") !== src) icon.current!.src = src;

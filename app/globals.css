@@ -16,7 +16,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .toggle.on i::after { transform: translateX(24px); background: #fff; }
 .crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 246, 228, 0.85); box-shadow: 0 0 0 1.5px rgba(74, 44, 28, 0.5); pointer-events: none; }
 
-.inv { position: fixed; z-index: 5; right: 20px; bottom: 20px; width: 200px; pointer-events: none; }
+.inv { position: fixed; z-index: 5; right: 20px; bottom: 20px; width: 300px; pointer-events: none; }
 .inv path { fill: #080808; fill-opacity: 0.6; }
 
 .hint { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 0.45em; padding: 12px 24px 12px 20px; background: #fff; border: 3.5px solid #2e2880; border-radius: 22px 28px 20px 30px / 26px 20px 30px 22px; box-shadow: 0 3px 0 #2e2880; color: #2e2880; font: 400 33px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.15s; pointer-events: none; }

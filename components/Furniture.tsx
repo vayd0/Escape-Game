@@ -35,7 +35,7 @@ const simplified = (src: THREE.BufferGeometry) => {
 type Item = { id: string; at: [number, number]; y?: number; r?: number; s?: number; solid?: boolean; tint?: number; plain?: boolean };
 
 const ITEMS: Item[] = [
-  { id: "sofa_02", at: [598, 321], r: -H, s: 1.12, tint: 0x8a7260, plain: true },
+  { id: "sofa_02", at: [598, 321], r: -H, s: 0.95, tint: 0x8a7260, plain: true },
   { id: "coffee_table_round_01", at: [500, 321], s: 0.85 },
   { id: "modern_ceiling_lamp_01", at: [785, 308], y: 2.4 - 1.173, solid: false },
   ...[460, 520, 580].map((x): Item => ({ id: "bar_chair_round_01", at: [x, 440], tint: 0x3a3836 })),

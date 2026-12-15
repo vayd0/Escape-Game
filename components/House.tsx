@@ -66,7 +66,7 @@ function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const REACH = 1.4;
 const SEATS = [
-  { x: planX(598), z: planZ(321), L: 1.0, D: 0.45, sit: 0.05 },
+  { x: planX(598), z: planZ(321), L: 0.85, D: 0.38, sit: 0.05 },
   { x: planX(1224), z: planZ(162), L: 0.8, D: 0.6, sit: -0.35 },
   { x: planX(1218), z: planZ(405), L: 0.85, D: 0.66, sit: -0.4 },
 ].map((q) => ({ ...q, box: new THREE.Box3(new THREE.Vector3(q.x - q.D, 0.06, q.z - q.L), new THREE.Vector3(q.x + q.D, 0.85, q.z + q.L)) }));

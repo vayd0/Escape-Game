@@ -199,6 +199,8 @@ export default function House() {
       const blockers = game.colliders.filter((m, i) => !m.userData.door && !m.userData.drawer && !m.userData.stool && game.boxes[i].distanceToPoint(camera.position) < d0 && ray.ray.intersectsBox(game.boxes[i]));
       if (ray.intersectObjects(blockers, false).some((b) => b.distance < d0 - 0.02)) hit = undefined;
     }
+    const hd = hit?.object.userData.drawer as Drawer | undefined;
+    if (hd && (camera.position.x - hd.mid.x) * Math.sin(hd.closed) + (camera.position.z - hd.mid.z) * Math.cos(hd.closed) < 0) hit = undefined;
     const door = hit?.object.userData.door as Door | undefined;
     const drw = hit?.object.userData.drawer as Drawer | undefined;
     const st = stool.current;

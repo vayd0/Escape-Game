@@ -94,6 +94,7 @@ export default function Menu() {
   const hover = useRef<string | null>(null);
   const view = useRef<{ pos: THREE.Vector3; quat: THREE.Quaternion } | null>(null);
   const blend = useRef(1);
+  const logoRef = useRef<THREE.Group | null>(null);
   const cur = useRef<{ pos: THREE.Vector3; quat: THREE.Quaternion } | null>(null);
   const focus = useRef({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), wp: new THREE.Vector3(), m: new THREE.Matrix4() });
   const saved = useRef(new THREE.Quaternion());
@@ -172,11 +173,12 @@ export default function Menu() {
     logo.position.set(cx + 0.13, lb.max.y - 0.34, fz - 0.002);
     logo.rotation.set(0, Math.PI, 0.05);
     f.low.attach(logo);
+    logoRef.current = logo;
     saved.current.copy(camera.quaternion);
-    const mid = new THREE.Vector3(cx, lb.max.y - 0.47, fz);
+    const mid = new THREE.Vector3(cx + 0.01, lb.max.y - 0.41, fz);
     view.current = {
-      pos: new THREE.Vector3(cx - 0.02, mid.y + 0.04, fz - 0.42),
-      quat: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(cx - 0.02, mid.y + 0.04, fz - 0.42), mid, new THREE.Vector3(0, 1, 0))),
+      pos: new THREE.Vector3(cx + 0.01, mid.y + 0.02, fz - 0.36),
+      quat: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(cx + 0.01, mid.y + 0.02, fz - 0.36), mid, new THREE.Vector3(0, 1, 0))),
     };
   };
 
@@ -243,6 +245,24 @@ export default function Menu() {
       });
     });
   });
+
+  useFrame(() => {
+    const logo = logoRef.current;
+    if (!logo) return;
+    const items = [logo, ...words.current.map((w) => w.group)];
+    if (game.menu < 0.5) {
+      items.forEach((o) => (o.visible = true));
+      return;
+    }
+    gl.autoClear = false;
+    gl.clearDepth();
+    items.forEach((o) => {
+      o.visible = true;
+      gl.render(o, camera);
+      o.visible = false;
+    });
+    gl.autoClear = true;
+  }, 2);
 
   return null;
 }

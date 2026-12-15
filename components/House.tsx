@@ -157,7 +157,6 @@ const sofaMid = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
 const LEGO = new THREE.Vector3(planX(1046), 0.1, planZ(150)), kennelP = new THREE.Vector3();
-const fishUp = new THREE.Vector3(0, 1, 0);
 const TUB = new THREE.Vector3(planX(185), 0.2, planZ(462));
 const LS = 1.6, ST = 0.016 * LS, LSLOTS = [[4, 0, 0], [8, 0, 0], [12, 0, 0], [1, 0, Math.PI / 2], [15, 0, Math.PI / 2]];
 const legoPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), legoNdc = new THREE.Vector2(), legoP = new THREE.Vector3(), legoRay = new THREE.Raycaster(), legoE = new THREE.Euler();
@@ -272,7 +271,7 @@ export default function House() {
     const lr = legoRef.current, x = (LSLOTS[k][0] - 8) * ST, z = LSLOTS[k][1] * ST, cy = Math.cos(lr.yaw), sy = Math.sin(lr.yaw);
     return out.set(lr.o.x + x * cy + z * sy, lr.o.y, lr.o.z - x * sy + z * cy);
   };
-  const fishRef = useRef({ on: false, done: false, hook: new THREE.Group(), aim: new THREE.Vector3(), sh: null as THREE.Mesh | null, lift: -1, dip: -1, t: 0, cam: 0 });
+  const fishRef = useRef({ on: false, done: false, hook: new THREE.Group(), aim: new THREE.Vector3(), sh: null as THREE.Mesh | null, lift: -1, dip: -1, cam: 0 });
   const legoZoom = (fov: number, dt: number) => {
     const pc = camera as THREE.PerspectiveCamera;
     if (Math.abs(pc.fov - fov) < 0.01) return;
@@ -642,11 +641,7 @@ export default function House() {
         hk.z += (fr.aim.z - hk.z) * Math.min(1, delta * 6);
         if (fr.dip >= 0) { fr.dip += delta; if (fr.dip > 0.35) fr.dip = -1; }
         hk.y = TUB.y + 0.12 - (fr.dip >= 0 ? Math.sin((fr.dip / 0.35) * Math.PI) * 0.1 : 0) + Math.sin(now * 3) * 0.008;
-        if (fr.lift < 0 && !fr.done) {
-          fr.t += delta;
-          sh.position.set(TUB.x - 0.15 + Math.sin(fr.t * 0.55) * 0.75 + Math.sin(fr.t * 1.9) * 0.18, 0.16, TUB.z + Math.sin(fr.t * 0.8 + 1) * 0.26);
-          sh.rotateOnWorldAxis(fishUp, delta * 0.8);
-        } else if (fr.lift >= 0 && !fr.done) {
+        if (fr.lift >= 0 && !fr.done) {
           fr.lift += delta;
           hk.y = TUB.y + fr.lift * 0.9;
           sh.position.set(hk.x, hk.y - 0.01, hk.z);

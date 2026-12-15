@@ -24,7 +24,7 @@ type Door = {
 
 type Drawer = { knob: THREE.Object3D; ang?: number; at?: number; group: THREE.Group; out?: THREE.Vector3; t: number; target: number; mid: THREE.Vector3; closed: number; idx: number[] };
 
-type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; dispose: () => void };
+type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; mobile: THREE.Group; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; dispose: () => void };
 
 function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
   const buckets = new Map<string, { mat: THREE.Material; mesh: THREE.Mesh; geos: THREE.BufferGeometry[] }>();
@@ -127,7 +127,9 @@ export default function House() {
       }
     });
     tools.current.hitMeshes = [...tools.current.doorMeshes, ...drawerMeshes, ...st.meshes];
-    const merged = mergeStatic(added, new Set(tools.current.hitMeshes));
+    const skip = new Set(tools.current.hitMeshes);
+    c.mobile.traverse((o) => skip.add(o));
+    const merged = mergeStatic(added, skip);
     scene.add(merged);
     added.push(merged);
     gl.shadowMap.autoUpdate = false;
@@ -146,6 +148,7 @@ export default function House() {
     const c = ctx.current;
     if (!c) return;
     const now = state.clock.elapsedTime;
+    c.mobile.rotation.y = now * 0.12;
     const kn = c.kennel, cam = kn.root.worldToLocal(tmpV.copy(state.camera.position));
     kn.near += ((Math.hypot(cam.x, cam.z) < 2.6 ? 1 : 0) - kn.near) * Math.min(1, delta * 3);
     const blink = now % 3.4 < 0.13 ? 0.08 : 1, squint = 0.7 + 0.3 * Math.abs(Math.sin(now * 1.3));

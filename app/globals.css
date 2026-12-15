@@ -39,3 +39,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .game.in-menu .inv { opacity: 0; }
 .shards { position: fixed; z-index: 5; right: 110px; bottom: 130px; font: 400 32px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; pointer-events: none; transition: opacity 0.3s; }
 .fade { position: fixed; inset: 0; z-index: 8; background: #000; opacity: 0; pointer-events: none; }
+.torch-hint { position: fixed; z-index: 5; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; font: 400 28px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+.torch-hint img { height: 44px; }

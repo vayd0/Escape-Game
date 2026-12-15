@@ -157,6 +157,7 @@ export default function House() {
   const hudIcon = useRef<THREE.Mesh | null>(null);
   const keysRef = useRef<{ id: string; g: THREE.Group }[]>([]);
   const sunRef = useRef<THREE.DirectionalLight | null>(null);
+  const torchRef = useRef<{ g: THREE.Group; light: THREE.SpotLight } | null>(null);
   const roomMask = useRef(-1);
   useFrame(({ camera }) => {
     const sun = sunRef.current, c = ctx.current;
@@ -210,8 +211,8 @@ export default function House() {
       hk.quaternion.identity();
       hk.rotateZ(-0.7 + Math.sin(tt * 0.9 + i) * 0.06);
       hk.rotateY(Math.sin(tt * 0.6 + i) * 0.25);
-      hk.translateY(0.02 * hk.scale.x);
-      hk.scale.setScalar(((64 / h) * 2 * 0.25 * Math.tan((15 * Math.PI) / 180)) / 0.09);
+      hk.translateY((k.g.userData.hy as number) * hk.scale.x);
+      hk.scale.setScalar(((64 / h) * 2 * 0.25 * Math.tan((15 * Math.PI) / 180)) / (k.g.userData.size as number));
     }
     gl.autoClear = false;
     gl.clearDepth();
@@ -261,7 +262,7 @@ export default function House() {
       d.group.traverse((o) => {
         const i = game.colliders.indexOf(o);
         if (i >= 0) d.idx.push(i);
-        if ((o as THREE.Mesh).isMesh) {
+        if ((o as THREE.Mesh).isMesh && !o.userData.noDrawer) {
           o.userData.drawer = d;
           drawerMeshes.push(o);
         }
@@ -326,6 +327,10 @@ export default function House() {
     sunRef.current = (scene.getObjectByProperty("isDirectionalLight", true) as THREE.DirectionalLight) ?? null;
     roomMask.current = -1;
     tools.current.ray.layers.enableAll();
+    const tl = new THREE.SpotLight(0xfff0d0, 0, 14, 0.42, 0.55, 1.4);
+    scene.add(tl, tl.target);
+    added.push(tl, tl.target);
+    torchRef.current = { g: c.keys.find((q) => q.id === "torch")!.g, light: tl };
     const cb = cineRef.current.ball;
     cb.position.set(0, -50, 0);
     cb.castShadow = true;
@@ -411,10 +416,10 @@ export default function House() {
     if (!game.cine) {
       let best = shardHit ? camera.position.distanceTo(shardHit.userData.wp) : REACH;
       for (const k of c.keys) {
-        if (!k.g.visible) continue;
+        if (!k.g.visible || game.keys.includes(k.id)) continue;
         const wp = k.g.getWorldPosition(tmpV);
         const d = camera.position.distanceTo(wp);
-        if (d < best && ray.ray.distanceSqToPoint(wp) < 0.06 * 0.06 && !(hit && hit.distance < d)) { best = d; shardHit = k.g; }
+        if (d < best && ray.ray.distanceSqToPoint(wp) < 0.06 * 0.06 && !(hit && hit.distance < d - (hit.object.userData.drawer ? 0.12 : 0))) { best = d; shardHit = k.g; }
       }
     }
     st.mid.copy(c.stool.position).setY(0.55);
@@ -463,6 +468,36 @@ export default function House() {
     if (doorReady) {
       game.interact = false;
       if (game.hold >= 1) { game.hold = 0; game.holdLock = true; game.interact = true; }
+    }
+    const heldId = game.hand >= 0 ? game.keys[game.hand] : undefined;
+    const held = heldId ? c.keys.find((q) => q.id === heldId)!.g : null;
+    for (const q of c.keys) if (q.g !== held && q.g.userData.inHand) { q.g.visible = false; q.g.userData.inHand = false; }
+    game.carry = !!held && !game.cine;
+    if (held) {
+      if (held.parent !== scene) scene.attach(held);
+      held.userData.inHand = true;
+      held.visible = true;
+      const torch = heldId === "torch";
+      held.position.copy(camera.localToWorld(tmpV.set(0.15, torch ? -0.16 : -0.14, torch ? -0.36 : -0.33)));
+      held.quaternion.copy(camera.quaternion);
+      if (torch) held.rotateX(-Math.PI / 2 + 0.06); else held.rotateZ(-0.5).rotateX(0.4);
+      held.scale.setScalar(torch ? 1 : 1.2);
+      game.handle.copy(held.position);
+    }
+    const tc = torchRef.current;
+    if (game.click) {
+      game.click = false;
+      if (heldId === "torch" && !game.hint) { game.torchOn = !game.torchOn; game.interact = false; }
+    }
+    const lit = heldId === "torch" && game.torchOn;
+    if (tc) {
+      tc.light.intensity = lit ? 25 : 0;
+      ((tc.g.userData.lens as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = lit ? 4 : 0.3;
+      if (lit) {
+        tc.g.localToWorld(tc.light.position.set(0, 0.1, 0));
+        tc.g.localToWorld(tc.light.target.position.set(0, 3, 0));
+        tc.light.target.updateMatrixWorld();
+      }
     }
     let forced: Door | null = null;
     const u = unlock.current;
@@ -593,6 +628,7 @@ export default function House() {
             const sd = Math.sign((feet.x - h.x) * nx + (feet.z - h.z) * nz) || 1;
             const k = c.keys.find((q) => q.id === d.lock)!.g;
             game.keys.splice(game.keys.indexOf(d.lock), 1);
+            game.hand = -1;
             d.group.add(k);
             k.scale.setScalar(1.2);
             k.visible = true;

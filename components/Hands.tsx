@@ -261,7 +261,8 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const door = dp >= 0 && dp < 1;
     hs.current += ((game.holding ? 1 : 0) - hs.current) * (1 - Math.exp(-dt * 8));
     const two = hs.current;
-    const up = door || game.holding || game.grab || t < holdUntil.current || performance.now() - game.poke < 700;
+    const carry = game.carry && !door && !game.holding;
+    const up = door || carry || game.holding || game.grab || t < holdUntil.current || performance.now() - game.poke < 700;
     raise.current += ((up ? 1 : 0) - raise.current) * (1 - Math.exp(-dt * (up ? 10 : 4)));
     const r = raise.current;
     if (mesh.current) mesh.current.visible = r > 0.01;
@@ -270,7 +271,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const PP = game.press ? PRESS : PINCH;
     const hpose = game.press ? POSES.press : POSES.pinch;
     lerpPose(cur[1], game.holding ? hpose : POSES.rest, k);
-    lerpPose(cur[0], door && (dp < 0.15 || dp > game.rel) ? POSES.open : game.holding ? hpose : door ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
+    lerpPose(cur[0], door && (dp < 0.15 || dp > game.rel) ? POSES.open : game.holding ? hpose : door || carry ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
     const S = THREE.MathUtils.smoothstep;
     const rel = game.rel;
     const reach = door ? S(dp, 0, 0.14) * (1 - S(dp, rel, rel + 0.13)) : 0;
@@ -290,7 +291,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     rig(cur[0], A, B, 0, t);
     rig(cur[1], A, B, N, t);
     const hp: V3 = [1.4 * (0.72 - sm[0] * 0.12 + sway + bx), 1.4 * (-2.6 + ease * 1.62 + sm[1] * 0.08 + by), 1.4 * (-2.1 - ease * 0.15)];
-    const gw = Math.max(reach, hold);
+    const gw = Math.max(reach, hold, carry ? 1 : 0);
     hp[0] += (kt.x - hp[0]) * gw; hp[1] += (kt.y - hp[1]) * gw; hp[2] += (kt.z - hp[2]) * gw;
     clampArm(hp, SHOULDER);
     const pz = two;

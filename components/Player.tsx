@@ -55,6 +55,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     const kd = (e: KeyboardEvent) => {
       s.pressed.add(e.code);
       if (e.code === binds.interact) game.interactDown = true;
+      if (/^Digit[123]$/.test(e.code) && game.locked && !e.repeat) { const i = +e.code[5] - 1; game.hand = game.hand === i || i >= game.keys.length ? -1 : i; }
       if (e.code === binds.interact && game.locked && !e.repeat) {
         game.interact = true;
       }
@@ -69,6 +70,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     const md = (e: MouseEvent) => {
       if (e.button !== 0 || !game.locked) return;
       game.grab = true;
+      game.click = true;
       game.interact = true;
     };
     const mu = (e: MouseEvent) => e.button === 0 && (game.grab = false);

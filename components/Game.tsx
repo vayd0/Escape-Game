@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { EffectComposer, N8AO } from "@react-three/postprocessing";
 import { Stats } from "@react-three/drei";
 import House from "./House";
@@ -56,6 +56,23 @@ function Hint() {
       <em>Trop haut</em>
     </div>
   );
+}
+
+function FpsCap() {
+  const advance = useThree((s) => s.advance);
+  useEffect(() => {
+    const step = 1000 / 60;
+    let id = 0, last = 0;
+    const tick = (t: number) => {
+      id = requestAnimationFrame(tick);
+      if (t - last < step - 1) return;
+      last = t - last > step * 3 ? t : last + step;
+      advance(t);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [advance]);
+  return null;
 }
 
 function TorchHint() {
@@ -154,8 +171,10 @@ export default function Game() {
       <Canvas
         shadows="soft"
         dpr={1}
+        frameloop="never"
         camera={{ fov: 70, near: 0.03, far: 60, position: [0, CHILD.eye, 0] }}
       >
+        <FpsCap />
         <Player spawn={[4.5, 0.06, 0]} yaw={Math.PI / 2} />
         <Menu />
         <Stats />

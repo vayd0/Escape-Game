@@ -843,18 +843,25 @@ export default function House() {
         cn.shot = true;
         const T = 0.38, aim = V.clone().setY(V.y + 0.22);
         cn.bv.set((aim.x - b.position.x) / T, (aim.y - b.position.y + 4.9 * T * T) / T, (aim.z - b.position.z) / T);
+        b.userData.fly = { t0: t, T, p0: b.position.clone(), v0: cn.bv.clone() };
       }
-      if (cn.kicked) {
-        cn.bv.y -= 9.8 * delta;
-        floorO.copy(b.position);
-        b.position.addScaledVector(cn.bv, delta);
+      const fly = b.userData.fly as { t0: number; T: number; p0: THREE.Vector3; v0: THREE.Vector3 } | undefined;
+      if (cn.kicked && fly && cn.hitT < 0) {
+        const tau = Math.min(t - fly.t0, fly.T);
+        b.position.copy(fly.p0).addScaledVector(fly.v0, tau).y -= 4.9 * tau * tau;
+        cn.bv.copy(fly.v0).y -= 9.8 * tau;
         b.rotateOnWorldAxis(cn.right, -cn.bv.dot(cn.fwd) * delta / 0.11);
-        if (cn.hitT < 0 && cn.shot && new THREE.Line3(floorO, b.position).closestPointToPoint(tmpV.copy(V).setY(V.y + 0.22), true, new THREE.Vector3()).distanceTo(tmpV) < 0.16) {
+        if (tau >= fly.T) {
           cn.hitT = t;
           vs.dir.copy(cn.fwd).negate();
           shatter(true);
           cn.bv.set(-cn.fwd.x * 1.1, 0.6, -cn.fwd.z * 1.1);
         }
+        shadowDirty.v = true;
+      } else if (cn.kicked && cn.cam) {
+        cn.bv.y -= 9.8 * delta;
+        b.position.addScaledVector(cn.bv, delta);
+        b.rotateOnWorldAxis(cn.right, -cn.bv.dot(cn.fwd) * delta / 0.11);
         if (b.position.y < 0.17) {
           b.position.y = 0.17;
           cn.bv.y = Math.abs(cn.bv.y) * 0.5;

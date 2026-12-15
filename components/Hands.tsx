@@ -114,7 +114,13 @@ const GRIP = new THREE.Vector3(0.2, -0.25, 0.3);
 const PINCH = new THREE.Vector3(0.3, -0.8, -1.2);
 const PO = [0.7, 0.9, -1.1];
 const PRESS = new THREE.Vector3(0.3, -0.8, -1.2);
+const ballM = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -0.96, -0.29), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -0.29, 0.96));
+const ballE = new THREE.Euler().setFromRotationMatrix(ballM, "YXZ");
+const BD = [ballE.y, ballE.x, ballE.z];
+const BP = new THREE.Vector3(0, -0.2, -0.55).applyMatrix4(ballM).negate();
 const camE = new THREE.Euler();
+const camE2 = new THREE.Euler();
+const tgtP = new THREE.Vector3(), tgtS = new THREE.Vector3(), tgtQ = new THREE.Quaternion();
 
 const POSES: Record<string, Pose> = {
   rest: { f: [[0.22, 0.32, 0.2], [0.28, 0.38, 0.24], [0.34, 0.44, 0.28], [0.42, 0.5, 0.32]], t: [0.1, 0.2, 0.2], spread: 1.0 },
@@ -122,6 +128,8 @@ const POSES: Record<string, Pose> = {
   hold: { f: [[0.75, 0.85, 0.55], [0.8, 0.9, 0.55], [0.8, 0.9, 0.55], [0.85, 0.9, 0.5]], t: [0.45, 0.35, 0.3], spread: 0.85 },
   pinch: { f: [[0.25, 1.25, 0.85], [0.2, 1.3, 0.85], [0.25, 1.3, 0.85], [0.35, 1.25, 0.8]], t: [-0.5, 0.25, 0.35], spread: 0.75 },
   press: { f: [[0.12, 0.1, 0.06], [0.1, 0.08, 0.05], [0.12, 0.1, 0.06], [0.16, 0.12, 0.08]], t: [0.4, 0.12, 0.06], spread: 1.2 },
+  ball: { f: [[0.45, 0.55, 0.4], [0.42, 0.55, 0.4], [0.45, 0.55, 0.4], [0.5, 0.6, 0.42]], t: [0.45, 0.3, 0.25], spread: 1.1 },
+  torch: { f: [[1.05, 1.25, 0.8], [1.1, 1.3, 0.8], [1.15, 1.3, 0.8], [1.2, 1.3, 0.75]], t: [0.1, 0.5, 0.45], spread: 0.7 },
   grab: { f: [[1.3, 1.55, 1.0], [1.38, 1.6, 1.05], [1.45, 1.6, 1.05], [1.5, 1.6, 1.0]], t: [-0.15, 0.55, 0.5], spread: 0.55 },
 };
 
@@ -216,6 +224,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
   const camera = useThree((s) => s.camera);
   const knob = useRef(new THREE.Vector3());
   const hs = useRef(0);
+  const tcarry = useRef(0);
 
   const { material, material2, W2, A, B, W, cur, sm } = useMemo(() => {
     const A = new Float32Array(48 * 4);
@@ -268,10 +277,10 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     if (mesh.current) mesh.current.visible = r > 0.01;
     if (mesh2.current) mesh2.current.visible = r > 0.01 && two > 0.01;
     if (r <= 0.01) return;
-    const PP = game.press ? PRESS : PINCH;
-    const hpose = game.press ? POSES.press : POSES.pinch;
+    const PP = game.press ? PRESS : game.ball ? BP : PINCH;
+    const hpose = game.press ? POSES.press : game.ball ? POSES.ball : POSES.pinch;
     lerpPose(cur[1], game.holding ? hpose : POSES.rest, k);
-    lerpPose(cur[0], door && (dp < 0.15 || dp > game.rel) ? POSES.open : game.holding ? hpose : door || carry ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
+    lerpPose(cur[0], door && (dp < 0.15 || dp > game.rel) ? POSES.open : game.holding ? hpose : carry ? (POSES[game.carryKind] ?? POSES.pinch) : door ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
     const S = THREE.MathUtils.smoothstep;
     const rel = game.rel;
     const reach = door ? S(dp, 0, 0.14) * (1 - S(dp, rel, rel + 0.13)) : 0;
@@ -291,12 +300,21 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     rig(cur[0], A, B, 0, t);
     rig(cur[1], A, B, N, t);
     const hp: V3 = [1.4 * (0.72 - sm[0] * 0.12 + sway + bx), 1.4 * (-2.6 + ease * 1.62 + sm[1] * 0.08 + by), 1.4 * (-2.1 - ease * 0.15)];
-    const gw = Math.max(reach, hold, carry ? 1 : 0);
+    const gw = Math.max(reach, hold);
     hp[0] += (kt.x - hp[0]) * gw; hp[1] += (kt.y - hp[1]) * gw; hp[2] += (kt.z - hp[2]) * gw;
     clampArm(hp, SHOULDER);
     const pz = two;
-    const D = game.press ? [0, 0.2 - camE.setFromQuaternion(camera.quaternion, "YXZ").x, 0] : PO;
-    place(W, 0, hp, (-0.25 - sm[0] * 0.08 + 0.1 * gw) * (1 - pz) + D[0] * pz, (0.85 - 0.4 * gw) * (1 - pz) + D[1] * pz, (-0.3 + sway + 0.2 * gw) * (1 - pz) + D[2] * pz, false);
+    const D = game.press ? [0, 0.2 - camE.setFromQuaternion(camera.quaternion, "YXZ").x, 0] : game.ball ? BD : PO;
+    let hy = (-0.25 - sm[0] * 0.08 + 0.1 * gw) * (1 - pz) + D[0] * pz, hpi = (0.85 - 0.4 * gw) * (1 - pz) + D[1] * pz, hro = (-0.3 + sway + 0.2 * gw) * (1 - pz) + D[2] * pz;
+    tcarry.current += ((carry ? 1 : 0) - tcarry.current) * (1 - Math.exp(-dt * 12));
+    if (tcarry.current > 0.001) {
+      const w = tcarry.current;
+      game.handLocal.decompose(tgtP, tgtQ, tgtS);
+      const e = camE2.setFromQuaternion(tgtQ, "YXZ");
+      hy += (e.y - hy) * w; hpi += (e.x - hpi) * w; hro += (e.z - hro) * w;
+      hp[0] += (tgtP.x - hp[0]) * w; hp[1] += (tgtP.y - hp[1]) * w; hp[2] += (tgtP.z - hp[2]) * w;
+    }
+    place(W, 0, hp, hy, hpi, hro, false);
     const lx = W[0] * SHOULDER[0] + W[4] * SHOULDER[1] + W[8] * SHOULDER[2] + W[12];
     const ly = W[1] * SHOULDER[0] + W[5] * SHOULDER[1] + W[9] * SHOULDER[2] + W[13];
     const lz = W[2] * SHOULDER[0] + W[6] * SHOULDER[1] + W[10] * SHOULDER[2] + W[14];

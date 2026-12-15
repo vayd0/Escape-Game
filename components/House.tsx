@@ -156,6 +156,9 @@ const dotTex = () => {
 const sofaMid = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
+const dropV = new THREE.Vector3();
+const heldM = new THREE.Matrix4(), heldS = new THREE.Matrix4(), heldIt = new THREE.Matrix4(), heldR = new THREE.Matrix4(), heldR2 = new THREE.Matrix4(), heldE = new THREE.Euler();
+const hBx = new THREE.Vector3(), hBy = new THREE.Vector3(), hBz = new THREE.Vector3();
 
 export default function House() {
   const { gl, scene, camera } = useThree();
@@ -232,7 +235,7 @@ export default function House() {
       hk.rotateZ(-0.7 + Math.sin(tt * 0.9 + i) * 0.06);
       hk.rotateY(Math.sin(tt * 0.6 + i) * 0.25);
       hk.translateY((k.g.userData.hy as number) * hk.scale.x);
-      hk.scale.setScalar(((64 / h) * 2 * 0.25 * Math.tan((15 * Math.PI) / 180)) / (k.g.userData.size as number));
+      hk.scale.setScalar(((i === game.hand ? 84 : 58) / h) * 2 * 0.25 * Math.tan((15 * Math.PI) / 180) / (k.g.userData.size as number));
     }
     gl.autoClear = false;
     gl.clearDepth();
@@ -313,7 +316,7 @@ export default function House() {
     c.keys.forEach((k) => {
       const hk = k.g.clone();
       hk.visible = false;
-      hk.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const mt = (m.material as THREE.MeshStandardMaterial).clone(); mt.emissive.copy(mt.color).multiplyScalar(0.45); m.material = mt; } });
+      hk.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const mt = (m.material as THREE.MeshStandardMaterial).clone(); mt.emissive.copy(mt.color).multiplyScalar(0.8); m.material = mt; } });
       k.g.userData.hud = hk;
       hud.add(hk);
     });
@@ -334,7 +337,7 @@ export default function House() {
     skip.add(c.vase.label);
     c.mobile.traverse((o) => skip.add(o));
     c.mice.forEach((g) => g.traverse((o) => skip.add(o)));
-    c.keys.forEach((k) => { k.g.userData.keyId = k.id; k.g.traverse((o) => skip.add(o)); });
+    c.keys.forEach((k) => { k.g.userData.keyId = k.id; k.g.userData.s0 = k.g.scale.x; k.g.traverse((o) => skip.add(o)); });
     const cave = c.doors[1];
     cave.target = cave.open;
     cave.group.rotation.y = cave.open;
@@ -364,7 +367,7 @@ export default function House() {
       const key = m.material.uuid + (k === shineShards ? "s" : "k");
       if (!shineCache.has(key)) shineCache.set(key, shineClone(m.material, k));
       m.userData.baseMat = m.material;
-      m.material = shineCache.get(key)!;
+      m.material = m.userData.shineMat = shineCache.get(key)!;
     });
     c.vase.shards.forEach((sh) => shine(sh, shineShards));
     c.keys.forEach((q) => shine(q.g, shineOn));
@@ -516,11 +519,24 @@ export default function House() {
       held.userData.inHand = true;
       held.visible = true;
       const torch = heldId === "torch";
-      held.position.copy(camera.localToWorld(tmpV.set(0.15, torch ? -0.16 : -0.14, torch ? -0.36 : -0.33)));
-      held.quaternion.copy(camera.quaternion);
-      if (torch) held.rotateX(-Math.PI / 2 + 0.06); else held.rotateZ(-0.5).rotateX(0.4);
+      game.carryKind = "torch";
+      const tl = torch ? [0, -0.25, -0.88, 0, 0, Math.PI / 2] : [0.6, -0.25, -0.88, 0, 0, -Math.PI / 2];
+      const ti = [0.16, -0.15, -0.45];
+      heldS.makeRotationFromEuler(heldE.set(tl[3], tl[4], tl[5])).setPosition(tl[0], tl[1], tl[2]);
+      hBx.set(0, 0, 1);
+      hBz.set(2.2 - ti[0] * 10, -3.4 - ti[1] * 10, 0.4 - ti[2] * 10).normalize();
+      hBz.x += 1.5;
+      hBz.addScaledVector(hBx, -hBz.dot(hBx)).normalize();
+      hBy.crossVectors(hBz, hBx);
+      heldR.makeBasis(hBx, hBy, hBz).multiply(heldR2.extractRotation(heldS));
+      heldIt.copy(heldR).setPosition(ti[0], ti[1], ti[2]);
+      heldS.invert();
+      game.handLocal.copy(heldIt).setPosition(ti[0] * 10, ti[1] * 10, ti[2] * 10).multiply(heldS);
+      camera.updateMatrixWorld();
+      heldM.copy(camera.matrixWorld).multiply(heldIt);
+      heldM.decompose(held.position, held.quaternion, held.scale);
       held.scale.setScalar(torch ? 1 : 1.2);
-      if (torch) held.localToWorld(game.handle.set(0, -0.05, 0)); else game.handle.copy(held.position);
+      held.updateMatrixWorld();
     }
     const tc = torchRef.current;
     if (game.click) {
@@ -624,7 +640,22 @@ export default function House() {
         gl.shadowMap.needsUpdate = true;
       } else if (shardHit && free) {
         shardHit.visible = false;
-        if (shardHit.userData.keyId) game.keys.push(shardHit.userData.keyId);
+        if (shardHit.userData.keyId && game.keys.length >= 3) {
+          const di = game.hand >= 0 ? game.hand : 0;
+          const dg = c.keys.find((q) => q.id === game.keys[di])!.g;
+          scene.attach(dg);
+          camera.getWorldDirection(dropV).setY(0).normalize();
+          const dx = camera.position.x + dropV.x * 0.35, dz = camera.position.z + dropV.z * 0.35, a = Math.atan2(dropV.x, dropV.z);
+          const torch = game.keys[di] === "torch";
+          dg.position.set(dx, floorAt(dx, dz, camera.position.y - 0.2) + (torch ? 0.027 : 0.012), dz);
+          if (torch) dg.rotation.set(0, a, Math.PI / 2); else dg.rotation.set(-Math.PI / 2, 0, a);
+          dg.scale.setScalar(dg.userData.s0);
+          dg.traverse((o) => { if (o.userData.shineMat) (o as THREE.Mesh).material = o.userData.shineMat; });
+          dg.userData.inHand = false;
+          dg.visible = true;
+          game.keys[di] = shardHit.userData.keyId;
+          game.hand = di;
+        } else if (shardHit.userData.keyId) game.keys.push(shardHit.userData.keyId);
         else { shardHit.position.y = -10; game.shards++; }
         game.poke = performance.now();
         gl.shadowMap.needsUpdate = true;
@@ -864,11 +895,13 @@ export default function House() {
         b.position.copy(hand);
         game.holding = true;
         game.press = false;
-        game.handle.copy(b.position).addScaledVector(cn.right, 0.1).addScaledVector(cn.fwd, -0.02).y -= 0.035;
-        game.gripL.copy(b.position).addScaledVector(cn.right, -0.1).addScaledVector(cn.fwd, -0.02).y -= 0.035;
+        game.ball = true;
+        game.handle.copy(b.position).addScaledVector(cn.right, 0.1);
+        game.gripL.copy(b.position).addScaledVector(cn.right, -0.1);
       } else if (cn.held) {
         cn.held = false;
         game.holding = false;
+        game.ball = false;
         cn.bv.copy(cn.fwd).multiplyScalar(0.5).setY(-0.3);
         cn.kicked = true;
       }

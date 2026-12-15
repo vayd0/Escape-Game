@@ -1,4 +1,4 @@
-import { Vector3, type Box3, type Object3D } from "three";
+import { Matrix4, Vector3, type Box3, type Object3D } from "three";
 
 export const CHILD = {
   height: 0.95,
@@ -40,6 +40,7 @@ export const game = {
   tip: false,
   crouch: false,
   holding: false,
+  ball: false,
   gripL: new Vector3(),
   sit: false,
   sitPos: new Vector3(),
@@ -50,6 +51,8 @@ export const game = {
   keys: [] as string[],
   hand: -1,
   carry: false,
+  carryKind: "",
+  handLocal: new Matrix4(),
   click: false,
   torchOn: false,
   cine: false,

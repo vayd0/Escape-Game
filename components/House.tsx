@@ -248,6 +248,7 @@ export default function House() {
       hk.quaternion.identity();
       hk.rotateZ(-0.7 + Math.sin(tt * 0.9 + i) * 0.06);
       hk.rotateY(Math.sin(tt * 0.6 + i) * 0.25);
+      if (k.id === "bone") hk.rotateX(0.55).rotateY(0.35);
       hk.translateY((k.g.userData.hy as number) * hk.scale.x);
       hk.scale.setScalar(((i === game.hand ? 84 : 58) / h) * 2 * 0.25 * Math.tan((15 * Math.PI) / 180) / (k.g.userData.size as number));
     }
@@ -275,10 +276,6 @@ export default function House() {
     pc.fov += (fov - pc.fov) * (1 - Math.exp(-dt * 5));
     if (Math.abs(pc.fov - fov) < 0.05) pc.fov = fov;
     pc.updateProjectionMatrix();
-  };
-  const placeBone = () => {
-    const lr = legoRef.current;
-    lr.at.forEach((k, i) => { const b = lr.bricks[i]; slotPos(k, b.position); b.rotation.set(0, lr.yaw + LSLOTS[k][2], 0); });
   };
   const pocketRef = useRef({ o: null as THREE.Object3D | null, p0: new THREE.Vector3() });
   const endPocket = (o: THREE.Object3D) => {
@@ -535,7 +532,7 @@ export default function House() {
     c.mobile.rotation.y = now * 0.12;
     const kn = c.kennel, cam = kn.root.worldToLocal(tmpV.copy(state.camera.position));
     kn.near += ((Math.hypot(cam.x, cam.z) < 2.6 ? 1 : 0) - kn.near) * Math.min(1, delta * 3);
-    const blink = now % 3.4 < 0.13 ? 0.08 : 1, squint = 0.7 + 0.3 * Math.abs(Math.sin(now * 1.3));
+    const blink = fedRef.current ? 0.06 : now % 3.4 < 0.13 ? 0.08 : 1, squint = fedRef.current ? 1 : 0.7 + 0.3 * Math.abs(Math.sin(now * 1.3));
     const lx = THREE.MathUtils.clamp(cam.x * 0.04, -0.035, 0.035), ly = THREE.MathUtils.clamp((cam.y - 0.3) * 0.03, -0.02, 0.03);
     kn.eyes.forEach((e) => {
       e.position.x += (e.userData.sd * 0.05 + lx - e.position.x) * Math.min(1, delta * 4);
@@ -743,7 +740,7 @@ export default function House() {
       vacG.set(hg[2], hg[3], hg[4]);
       gripHand(game.handLocal, hBx.set(0, Math.sin(hg[0]), -Math.cos(hg[0])), hBy.set(Math.cos(hg[1]), Math.sin(hg[1]), 0), vacG);
       if (torch) heldIt.makeRotationX(-Math.PI / 2).setPosition(vacG.x + HOLE.x, vacG.y + HOLE.y, vacG.z + HOLE.z);
-      else if (heldId === "bone") heldIt.makeRotationY(Math.PI / 2).setPosition(vacG.x + HOLE.x, vacG.y + HOLE.y, vacG.z + HOLE.z);
+      else if (heldId === "bone") heldIt.makeRotationFromQuaternion(heldQ.setFromUnitVectors(hBy.set(1, 0, 0), hBx.set(-0.45, 0.2, -1).normalize())).setPosition(vacG.x + HOLE.x, vacG.y + HOLE.y - 0.006, vacG.z + HOLE.z);
       else {
         heldIt.makeRotationFromQuaternion(heldQ.setFromUnitVectors(DOWN, hBx.set(-0.5, 0.1, -1).normalize())).multiply(heldS.makeRotationY(Math.PI / 2));
         heldIt.setPosition(vacG.x + HOLE.x, vacG.y + HOLE.y - 0.01, vacG.z + HOLE.z);
@@ -812,12 +809,13 @@ export default function House() {
         fedRef.current = true;
         c.vase.shards.forEach((s) => { if (s.userData.kennel) s.visible = true; });
         const lr = legoRef.current;
-        lr.bricks.forEach((b) => { scene.attach(b); b.scale.setScalar(LS); b.traverse((o) => { if (o.userData.baseMat) (o as THREE.Mesh).material = o.userData.baseMat; }); });
-        lr.o.copy(c.kennel.root.localToWorld(tmpV.set(-0.12, 0, -0.62)));
-        lr.o.y = floorAt(lr.o.x, lr.o.z, 1);
-        c.kennel.root.localToWorld(tmpV2.set(1, 0, -0.62)).sub(c.kennel.root.localToWorld(tmpV.set(0, 0, -0.62)));
-        lr.yaw = Math.atan2(-tmpV2.z, tmpV2.x);
-        placeBone();
+        bg.traverse((o) => { if (o.userData.baseMat) (o as THREE.Mesh).material = o.userData.baseMat; });
+        bg.position.copy(c.kennel.root.localToWorld(tmpV.set(-0.03, 0.022, -0.34)));
+        bg.quaternion.copy(c.kennel.root.quaternion).multiply(heldQ.setFromEuler(legoE.set(0, Math.PI / 2, -0.11)));
+        bg.scale.setScalar(1);
+        bg.visible = true;
+        (bg.userData.hud as THREE.Group).visible = false;
+        c.keys.splice(c.keys.findIndex((q) => q.id === "bone"), 1);
         gl.shadowMap.needsUpdate = true;
       } else if (onVac && free) {
         vr.held = true;

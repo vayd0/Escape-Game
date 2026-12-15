@@ -59,12 +59,23 @@ function Hint() {
 export default function Game() {
   const [locked, setLocked] = useState(false);
   const [sketch, setSketch] = useState(true);
+  const [contrast, setContrast] = useState(0.5);
 
   useEffect(() => {
     const v = localStorage.getItem("sketch") !== "0";
     game.sketch = v;
     setSketch(v);
+    const c = Number(localStorage.getItem("contrast") ?? 0.5);
+    game.contrast = c;
+    setContrast(c);
   }, []);
+
+  const changeContrast = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const c = Number(e.target.value);
+    game.contrast = c;
+    setContrast(c);
+    localStorage.setItem("contrast", String(c));
+  };
 
   const toggleSketch = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -117,6 +128,10 @@ export default function Game() {
               <span>Filtre dessin</span>
               <i />
             </button>
+            <label className="slider">
+              <span>Contraste</span>
+              <input type="range" min={0} max={1} step={0.01} value={contrast} onChange={changeContrast} />
+            </label>
           </div>
           <p className="keys">ZQSD / flèches : marcher · Maj : courir · Espace : sauter · A : pointe des pieds · C : s'accroupir · souris : regarder · E / clic : porte, attraper · Échap : pause</p>
         </div>

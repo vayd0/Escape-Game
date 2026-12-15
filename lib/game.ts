@@ -23,6 +23,7 @@ export const game = {
   locked: false,
   dark: 0,
   sketch: true,
+  contrast: 0.5,
   busy: 0,
   busyStart: 0,
   busyDur: 3000,

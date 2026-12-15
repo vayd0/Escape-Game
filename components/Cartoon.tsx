@@ -9,6 +9,8 @@ import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
 const frag = /* glsl */ `
 uniform float uDark;
 uniform float uSketch;
+uniform float uContrast;
+vec3 contrast(vec3 c) { float k = 0.7 + uContrast * 0.6; return max((c - 0.42) * k + 0.42, 0.0); }
 uniform vec3 uInk;
 uniform vec3 uPaper;
 
@@ -39,7 +41,7 @@ float lz(vec2 uv) { return -getViewZ(readDepth(uv)); }
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
   if (uSketch < 0.5) {
     vec2 d0 = uv - 0.5;
-    outputColor = vec4(neutral(inputColor.rgb) * (1.0 - dot(d0, d0) * 0.45) * (1.0 - uDark * 0.6), inputColor.a);
+    outputColor = vec4(contrast(neutral(inputColor.rgb)) * (1.0 - dot(d0, d0) * 0.45) * (1.0 - uDark * 0.6), inputColor.a);
     return;
   }
   float px = resolution.y / 1080.0;
@@ -86,6 +88,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   c = mix(base, shadeCol, hatch * 0.75);
   c = mix(c, lineCol, ink);
 
+  c = contrast(c);
   vec2 dv = uv - 0.5;
   c *= 1.0 - dot(dv, dv) * 0.2;
   c *= 1.0 - uDark * 0.6;
@@ -101,6 +104,7 @@ class SketchEffect extends Effect {
       uniforms: new Map<string, Uniform>([
         ["uDark", new Uniform(0)],
         ["uSketch", new Uniform(1)],
+        ["uContrast", new Uniform(0.5)],
         ["uInk", new Uniform(new Vector3(0.02, 0.018, 0.02))],
         ["uPaper", new Uniform(new Vector3(1.0, 0.98, 0.95))],
       ]),
@@ -110,6 +114,6 @@ class SketchEffect extends Effect {
 
 export default function Cartoon() {
   const effect = useMemo(() => new SketchEffect(), []);
-  useFrame(() => { effect.uniforms.get("uDark")!.value = game.dark; effect.uniforms.get("uSketch")!.value = game.sketch ? 1 : 0; });
+  useFrame(() => { effect.uniforms.get("uDark")!.value = game.dark; effect.uniforms.get("uSketch")!.value = game.sketch ? 1 : 0; effect.uniforms.get("uContrast")!.value = game.contrast; });
   return <primitive object={effect} dispose={null} />;
 }

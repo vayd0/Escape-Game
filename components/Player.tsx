@@ -46,6 +46,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       dyn: [] as THREE.Box3[],
       peekLook: 0,
       peekSide: 0,
+      peekPitch: 0,
     };
   }, []);
 
@@ -142,6 +143,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       let eyeOff = -0.36, lean = 0;
       const mdy = Math.atan2(Math.sin(s.euler.y - s.lastYaw), Math.cos(s.euler.y - s.lastYaw));
       s.peekLook = game.peek && t > 0.5 ? THREE.MathUtils.clamp(s.peekLook + mdy, -0.7, 0.7) : s.peekLook * (1 - k);
+      s.peekPitch = game.peek && t > 1.2 ? THREE.MathUtils.clamp(s.peekPitch + (s.euler.x - s.lastPitch), -0.3, 0.22) : s.peekPitch * (1 - k);
       const ty = yaw + s.peekLook;
       s.peekSide = game.peek && t > 1.2 ? THREE.MathUtils.clamp(s.peekSide + ix * dt * 0.5, -0.35, 0.35) : game.peek ? s.peekSide : s.peekSide * (1 - k);
       const rx = Math.cos(yaw) * s.peekSide, rz = -Math.sin(yaw) * s.peekSide;
@@ -155,7 +157,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
         s.feet.copy(game.peekPos);
         s.feet.x += rx;
         s.feet.z += rz;
-        s.euler.x = -0.6 + 0.66 * b;
+        s.euler.x = -0.6 + 0.66 * b + s.peekPitch;
         s.euler.z = 0.38 * b + Math.sin(t * 1.3) * 0.015 * b;
         eyeOff = -0.36 - 0.34 * b;
         lean = 0.36 * b;
@@ -164,7 +166,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
         s.feet.copy(game.peekPos);
         s.feet.x += rx;
         s.feet.z += rz;
-        s.euler.x = 0.06 - 0.36 * d;
+        s.euler.x = 0.06 + s.peekPitch - 0.36 * d;
         s.euler.z = 0.38 * (1 - d);
         eyeOff = -0.7 + 0.34 * d - Math.sin(d * Math.PI) * 0.04;
         lean = 0.36 * (1 - d);

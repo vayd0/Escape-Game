@@ -26,7 +26,7 @@ type Door = {
 
 type Drawer = { knob: THREE.Object3D; ang?: number; at?: number; group: THREE.Group; out?: THREE.Vector3; t: number; target: number; mid: THREE.Vector3; closed: number; idx: number[] };
 
-type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; mobile: THREE.Group; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; fridge: { low: THREE.Object3D; high: THREE.Object3D }; vase: { mesh: THREE.Mesh; shards: THREE.Mesh[]; label: THREE.Mesh; bowl: THREE.Object3D }; mice: THREE.Group[]; keys: { id: string; g: THREE.Group }[]; dispose: () => void };
+type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; mobile: THREE.Group; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; fridge: { low: THREE.Object3D; high: THREE.Object3D }; vase: { mesh: THREE.Mesh; shards: THREE.Mesh[]; label: THREE.Mesh; bowl: THREE.Object3D }; mice: THREE.Group[]; keys: { id: string; g: THREE.Group }[]; vac: THREE.Group; dispose: () => void };
 
 const ROOMS: [number, number[][]][] = [
   [3, [[392, 78, 991, 506], [392, 506, 779, 604]]],
@@ -156,9 +156,20 @@ const dotTex = () => {
 const sofaMid = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
-const dropV = new THREE.Vector3();
-const heldM = new THREE.Matrix4(), heldS = new THREE.Matrix4(), heldIt = new THREE.Matrix4(), heldR = new THREE.Matrix4(), heldR2 = new THREE.Matrix4(), heldE = new THREE.Euler();
-const hBx = new THREE.Vector3(), hBy = new THREE.Vector3(), hBz = new THREE.Vector3();
+const heldQ = new THREE.Quaternion();
+const dropV = new THREE.Vector3(), vacG = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
+const FIST = new THREE.Vector3(0, -0.25, -0.88), gripX = new THREE.Vector3(), gripZ = new THREE.Vector3();
+const gripHand = (out: THREE.Matrix4, thumb: THREE.Vector3, back: THREE.Vector3, at: THREE.Vector3) => {
+  thumb.normalize();
+  back.addScaledVector(thumb, -back.dot(thumb)).normalize();
+  gripX.copy(thumb).negate();
+  gripZ.crossVectors(gripX, back);
+  out.makeBasis(gripX, back, gripZ);
+  const f = FIST.clone().applyMatrix4(out);
+  out.setPosition(at.x * 10 - f.x, at.y * 10 - f.y, at.z * 10 - f.z);
+};
+const heldM = new THREE.Matrix4(), heldS = new THREE.Matrix4(), heldIt = new THREE.Matrix4(), heldE = new THREE.Euler();
+const hBx = new THREE.Vector3(), hBy = new THREE.Vector3();
 
 export default function House() {
   const { gl, scene, camera } = useThree();
@@ -248,12 +259,13 @@ export default function House() {
     bv: new THREE.Vector3(), pf: new THREE.Vector3(), sPos: new THREE.Vector3(), sQuat: new THREE.Quaternion(), look: new THREE.Vector3(), P0: new THREE.Vector3(), F: new THREE.Vector3(), fwd: new THREE.Vector3(), right: new THREE.Vector3(),
     mice: [] as { g: THREE.Group; home: THREE.Vector3; homeR: number; path: { p: THREE.Vector3; sh?: THREE.Mesh }[]; i: number; n: number; done: boolean }[],
   });
+  const vacRef = useRef({ held: false, run: 0, ph: 0, ash: 1 });
   const vaseSim = useRef({ state: 0, t: 0, spin: 0, dir: new THREE.Vector3(), axis: new THREE.Vector3(), vel: new THREE.Vector3(), lab: null as null | { v: THREE.Vector3; w: THREE.Vector3; q: THREE.Quaternion; rest: number }, mound: null as null | THREE.Mesh, ash: null as null | { grains: { pts: THREE.Points; vel: Float32Array }; dust: { pts: THREE.Points; vel: Float32Array }; pile: THREE.Mesh; t: number; y: number } });
   const tools = useRef({ ray: new THREE.Raycaster(), dir: new THREE.Vector3(), doorMeshes: [] as THREE.Object3D[], hitMeshes: [] as THREE.Object3D[] });
 
   useLayoutEffect(() => {
     const before = new Set(scene.children);
-    const c = buildHouse(gl, scene, camera) as HouseCtx;
+    const c = buildHouse(gl, scene, camera) as unknown as HouseCtx;
     ctx.current = c;
     const added = scene.children.filter((o) => !before.has(o));
     game.colliders = [];
@@ -303,7 +315,9 @@ export default function House() {
       }
     });
     c.vase.mesh.userData.vase = true;
-    tools.current.hitMeshes = [...tools.current.doorMeshes, ...drawerMeshes, ...st.meshes, c.vase.mesh];
+    const vacMeshes: THREE.Object3D[] = [];
+    c.vac.traverse((o) => { if ((o as THREE.Mesh).isMesh) vacMeshes.push(o); });
+    tools.current.hitMeshes = [...tools.current.doorMeshes, ...drawerMeshes, ...st.meshes, c.vase.mesh, ...vacMeshes];
     const skip = new Set(tools.current.hitMeshes);
     c.vase.shards.forEach((o) => { skip.add(o); o.geometry.computeBoundingSphere(); });
     const icon = new THREE.Mesh(c.vase.shards[6].geometry, c.vase.mesh.material);
@@ -336,6 +350,7 @@ export default function House() {
     });
     skip.add(c.vase.label);
     c.mobile.traverse((o) => skip.add(o));
+    c.vac.traverse((o) => skip.add(o));
     c.mice.forEach((g) => g.traverse((o) => skip.add(o)));
     c.keys.forEach((k) => { k.g.userData.keyId = k.id; k.g.userData.s0 = k.g.scale.x; k.g.traverse((o) => skip.add(o)); });
     const cave = c.doors[1];
@@ -441,6 +456,8 @@ export default function House() {
     const onStool = !!hit?.object.userData.stool;
     const vs = vaseSim.current;
     const onVase = !!hit?.object.userData.vase && !vs.state;
+    const vr = vacRef.current;
+    const onVac = !!hit?.object.userData.vac && !vr.held;
     let shardHit = null as THREE.Object3D | null;
     if (vs.state >= 2 && cineRef.current.done) {
       let best = REACH;
@@ -477,18 +494,22 @@ export default function House() {
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.pending === undefined && active.current !== door && waiting.current?.d !== door);
     if (st.held || onStool) game.hint = game.locked;
-    if (onVase || shardHit) game.hint = free;
+    if (onVase || shardHit || onVac) game.hint = free;
+    const vacDrop = vr.held && !looked && !shardHit && !onVase;
+    if (vacDrop) game.hint = free;
     if (game.cine) game.hint = false;
     if ((sofaHit && free) || (peekHit && free) || game.sit || game.peek) game.hint = game.locked;
-    game.hintText = shardHit ? "Ramasser" : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
+    game.hintText = onVac ? "Prendre" : vacDrop && !sofaHit && !peekHit ? "Poser" : shardHit ? "Ramasser" : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
     game.hintLocked = !!door && !drw && !!door.lock && !game.keys.includes(door.lock);
     game.hintOff = (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked;
     if (game.hint && !looked && (sofaHit || game.sit || peekHit || game.peek)) {
       if (game.sit || game.peek) game.hintPos.set(0, -0.7, 0); else if (peekHit) game.hintPos.copy(tmpV).setY(Math.max(tmpV.y, 0.3)).project(camera); else game.hintPos.copy(sofaMid).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
     }
-    if (game.hint && (onVase || shardHit)) {
-      if (shardHit) { shardHit.getWorldPosition(game.hintPos); game.hintPos.setY(game.hintPos.y + 0.12).project(camera); } else game.hintPos.copy(c.vase.mesh.position).setY(c.vase.mesh.position.y + 0.3).project(camera);
+    if (game.hint && vacDrop && !sofaHit && !peekHit) { game.hintPos.set(0, -0.7, 0); game.hintTilt[0] = game.hintTilt[1] = 0; }
+    if (game.hint && (onVase || shardHit || onVac)) {
+      if (onVac) c.vac.getWorldPosition(game.hintPos).setY(game.hintPos.y + 0.6).project(camera);
+      else if (shardHit) { shardHit.getWorldPosition(game.hintPos); game.hintPos.setY(game.hintPos.y + 0.12).project(camera); } else game.hintPos.copy(c.vase.mesh.position).setY(c.vase.mesh.position.y + 0.3).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
     }
     if (game.hint && looked) {
@@ -512,7 +533,47 @@ export default function House() {
     const heldId = game.hand >= 0 ? game.keys[game.hand] : undefined;
     const held = heldId ? c.keys.find((q) => q.id === heldId)!.g : null;
     for (const q of c.keys) if (q.g !== held && q.g.userData.inHand) { q.g.visible = false; q.g.userData.inHand = false; }
-    game.carry = !!held && !game.cine;
+    if (vr.held && game.hand >= 0) game.hand = -1;
+    game.carry = (!!held || vr.held) && !game.cine;
+    if (vr.held) {
+      vr.run += ((game.grab ? 1 : 0) - vr.run) * (1 - Math.exp(-delta * 8));
+      vr.ph += delta * 7 * vr.run;
+      game.carryKind = "torch";
+      camera.updateMatrixWorld();
+      const vg = [0.13, -0.18, -0.4];
+      vacG.set(vg[0], vg[1], vg[2] - Math.sin(vr.ph) * 0.13 * vr.run);
+      camera.localToWorld(tmpV.copy(vacG));
+      camera.getWorldDirection(dropV).setY(0).normalize();
+      const fy = floorAt(tmpV.x, tmpV.z, camera.position.y - 0.2);
+      const dy = tmpV.y - fy - 0.11, hz = Math.sqrt(Math.max(0.79 * 0.79 - dy * dy, 0.01));
+      c.vac.position.set(tmpV.x + dropV.x * hz, 0, tmpV.z + dropV.z * hz);
+      c.vac.position.y = floorAt(c.vac.position.x, c.vac.position.z, camera.position.y - 0.2);
+      c.vac.rotation.set(0, Math.atan2(-dropV.x, -dropV.z), 0);
+      c.vac.updateMatrixWorld();
+      const stk = c.vac.userData.stick as THREE.Object3D;
+      stk.quaternion.setFromUnitVectors(UP, c.vac.worldToLocal(tmpV2.copy(tmpV)).sub(stk.position).normalize());
+      stk.updateMatrixWorld(true);
+      stk.localToWorld(tmpV.set(0, 0.79, 0));
+      const gc = camera.worldToLocal(tmpV);
+      stk.localToWorld(tmpV2.set(0, 0, 0));
+      camera.worldToLocal(tmpV2);
+      gripHand(game.handLocal, hBx.copy(tmpV2).sub(gc).normalize(), hBy.set(0.5, 1, 0), gc);
+      c.vac.position.y += Math.sin(vr.ph * 2) * 0.002 * vr.run;
+      const m = vs.mound, ash = vs.ash;
+      if (m && ash && vr.run > 0.3 && m.visible) {
+        c.vac.localToWorld(tmpV.set(0, 0, -0.02));
+        if (Math.hypot(tmpV.x - m.position.x, tmpV.z - m.position.z) < 0.3) {
+          vr.ash = Math.max(0, vr.ash - delta * 0.35 * vr.run);
+          const k = vr.ash;
+          m.scale.set(0.17 * k, 0.065 * k, 0.14 * k);
+          ash.pile.scale.setScalar(k);
+          const gp = ash.grains.pts.geometry;
+          gp.setDrawRange(0, Math.floor(gp.attributes.position.count * k));
+          if (k <= 0) { m.visible = ash.pile.visible = ash.grains.pts.visible = false; }
+          gl.shadowMap.needsUpdate = true;
+        }
+      }
+    }
     if (held) {
       if (held.parent !== scene) scene.attach(held);
       if (!held.userData.inHand) held.traverse((o) => { if (o.userData.baseMat) (o as THREE.Mesh).material = o.userData.baseMat; });
@@ -520,18 +581,14 @@ export default function House() {
       held.visible = true;
       const torch = heldId === "torch";
       game.carryKind = "torch";
-      const tl = torch ? [0, -0.25, -0.88, 0, 0, Math.PI / 2] : [0.6, -0.25, -0.88, 0, 0, -Math.PI / 2];
-      const ti = [0.16, -0.15, -0.45];
-      heldS.makeRotationFromEuler(heldE.set(tl[3], tl[4], tl[5])).setPosition(tl[0], tl[1], tl[2]);
-      hBx.set(0, 0, 1);
-      hBz.set(2.2 - ti[0] * 10, -3.4 - ti[1] * 10, 0.4 - ti[2] * 10).normalize();
-      hBz.x += 1.5;
-      hBz.addScaledVector(hBx, -hBz.dot(hBx)).normalize();
-      hBy.crossVectors(hBz, hBx);
-      heldR.makeBasis(hBx, hBy, hBz).multiply(heldR2.extractRotation(heldS));
-      heldIt.copy(heldR).setPosition(ti[0], ti[1], ti[2]);
-      heldS.invert();
-      game.handLocal.copy(heldIt).setPosition(ti[0] * 10, ti[1] * 10, ti[2] * 10).multiply(heldS);
+      const hg = [1.2, 0, 0.17, -0.17, -0.42];
+      vacG.set(hg[2], hg[3], hg[4]);
+      gripHand(game.handLocal, hBx.set(0, Math.sin(hg[0]), -Math.cos(hg[0])), hBy.set(Math.cos(hg[1]), Math.sin(hg[1]), 0), vacG);
+      if (torch) heldIt.makeRotationX(-Math.PI / 2).setPosition(vacG.x, vacG.y, vacG.z - 0.03);
+      else {
+        heldIt.makeRotationFromQuaternion(heldQ.setFromUnitVectors(DOWN, hBx.set(0.25, Math.sin(hg[0]), -Math.cos(hg[0])).normalize())).multiply(heldS.makeRotationY(Math.PI / 2));
+        heldIt.setPosition(vacG.x + hBx.x * 0.02, vacG.y + hBx.y * 0.02, vacG.z + hBx.z * 0.02);
+      }
       camera.updateMatrixWorld();
       heldM.copy(camera.matrixWorld).multiply(heldIt);
       heldM.decompose(held.position, held.quaternion, held.scale);
@@ -541,7 +598,8 @@ export default function House() {
     const tc = torchRef.current;
     if (game.click) {
       game.click = false;
-      if (heldId === "torch" && !game.hint) { game.torchOn = !game.torchOn; game.interact = false; }
+      if (vacRef.current.held) game.interact = false;
+      else if (heldId === "torch" && !game.hint) { game.torchOn = !game.torchOn; game.interact = false; }
     }
     const lit = heldId === "torch" && game.torchOn;
     if (tc) {
@@ -571,6 +629,15 @@ export default function House() {
     if (game.interact || forced) {
       game.interact = false;
       if (forced) {
+      } else if (onVac && free) {
+        vr.held = true;
+        game.hand = -1;
+      } else if (vacDrop && free && !sofaHit && !peekHit) {
+        vr.held = false;
+        vr.run = 0;
+        (c.vac.userData.stick as THREE.Object3D).quaternion.identity();
+        game.carry = false;
+        gl.shadowMap.needsUpdate = true;
       } else if (game.peek && !shardHit) {
         if (performance.now() - game.peekStart > 1300) {
           game.peek = false;
@@ -830,7 +897,7 @@ export default function House() {
       };
       const pileShape = new THREE.Shape();
       for (let i = 0; i <= 28; i++) {
-        const a = (i / 28) * Math.PI * 2, r = 0.13 * (0.75 + 0.25 * Math.sin(a * 3 + 1) * Math.cos(a * 5));
+        const a = (i / 28) * Math.PI * 2, r = 0.22 * (0.75 + 0.25 * Math.sin(a * 3 + 1) * Math.cos(a * 5));
         if (i) pileShape.lineTo(Math.cos(a) * r, Math.sin(a) * r); else pileShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
       }
       const pile = new THREE.Mesh(new THREE.ShapeGeometry(pileShape), ashMat);
@@ -840,15 +907,15 @@ export default function House() {
       pile.receiveShadow = true;
       scene.add(pile);
       const mound = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), pile.material);
-      mound.scale.set(0.09, 0.035, 0.075);
+      mound.scale.set(0.17, 0.065, 0.14);
       mound.position.set(pile.position.x, at.y - 0.01, pile.position.z);
       scene.add(mound);
       vs.mound = mound;
       const ashS = c.vase.shards.find((o) => o.userData.ash)!;
       ashS.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, 1.1, 0, "YXZ"));
-      ashS.position.set(mound.position.x + 0.05, mound.position.y + 0.006 + ashS.geometry.boundingBox!.getSize(floorO).z / 2, mound.position.z);
+      ashS.position.set(mound.position.x + 0.16, mound.position.y + 0.006 + ashS.geometry.boundingBox!.getSize(floorO).z / 2, mound.position.z);
       ashS.userData.rest = true;
-      vs.ash = { grains: mk(70, 0x5a5652, 0.01, 1), dust: mk(50, 0xa29c94, 0.05, 0.5), pile, t: 0, y: at.y - 0.006 };
+      vs.ash = { grains: mk(140, 0x5a5652, 0.012, 1), dust: mk(50, 0xa29c94, 0.05, 0.5), pile, t: 0, y: at.y - 0.006 };
     };
     const cn = cineRef.current;
     if (!cn.on && !cn.done && game.locked && game.started && !vs.state) {
@@ -896,8 +963,8 @@ export default function House() {
         game.holding = true;
         game.press = false;
         game.ball = true;
-        game.handle.copy(b.position).addScaledVector(cn.right, 0.1);
-        game.gripL.copy(b.position).addScaledVector(cn.right, -0.1);
+        game.handle.copy(b.position).addScaledVector(cn.right, 0.115);
+        game.gripL.copy(b.position).addScaledVector(cn.right, -0.115);
       } else if (cn.held) {
         cn.held = false;
         game.holding = false;

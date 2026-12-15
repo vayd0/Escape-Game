@@ -340,6 +340,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
       material2.uniforms.uRes.value.set(size.width, size.height);
     }
     material.uniforms.uRes.value.set(size.width, size.height);
+    material.uniforms.uFov.value = material2.uniforms.uFov.value = THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov);
   });
 
   return (

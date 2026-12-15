@@ -318,6 +318,12 @@ export default function House() {
     const cave = c.doors[1];
     cave.target = cave.open;
     cave.group.rotation.y = cave.open;
+    if (new URLSearchParams(window.location.search).get("unlocked") === "true")
+      c.doors.forEach((d) => {
+        d.lock = undefined;
+        d.target = d.open;
+        d.group.rotation.y = d.open;
+      });
     const merged = mergeStatic(added, skip);
     const dyn = new Set<THREE.Object3D>([...skip].filter((o) => !o.userData.drawer));
     st.meshes.forEach((o) => dyn.add(o));

@@ -157,6 +157,8 @@ const sofaMid = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
 const LEGO = new THREE.Vector3(planX(1046), 0.1, planZ(150)), kennelP = new THREE.Vector3();
+const fishUp = new THREE.Vector3(0, 1, 0);
+const TUB = new THREE.Vector3(planX(185), 0.2, planZ(462));
 const LS = 1.6, ST = 0.016 * LS, LSLOTS = [[4, 0, 0], [8, 0, 0], [12, 0, 0], [1, 0, Math.PI / 2], [15, 0, Math.PI / 2]];
 const legoPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), legoNdc = new THREE.Vector2(), legoP = new THREE.Vector3(), legoRay = new THREE.Raycaster(), legoE = new THREE.Euler();
 const heldQ = new THREE.Quaternion(), gripW = new THREE.Vector3(), FWD = new THREE.Vector3(0, 0, -1), HOLE = new THREE.Vector3(0, 0.019, -0.0375);
@@ -270,6 +272,7 @@ export default function House() {
     const lr = legoRef.current, x = (LSLOTS[k][0] - 8) * ST, z = LSLOTS[k][1] * ST, cy = Math.cos(lr.yaw), sy = Math.sin(lr.yaw);
     return out.set(lr.o.x + x * cy + z * sy, lr.o.y, lr.o.z - x * sy + z * cy);
   };
+  const fishRef = useRef({ on: false, done: false, hook: new THREE.Group(), aim: new THREE.Vector3(), sh: null as THREE.Mesh | null, lift: -1, dip: -1, t: 0, cam: 0 });
   const legoZoom = (fov: number, dt: number) => {
     const pc = camera as THREE.PerspectiveCamera;
     if (Math.abs(pc.fov - fov) < 0.01) return;
@@ -440,6 +443,15 @@ export default function House() {
     const gMat = new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.016, gapSize: 0.01, transparent: true });
     const fGeo = new THREE.BoxGeometry(0.064 * LS, 0.023 * LS, 0.032 * LS), fMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false });
     lr.ghosts = LSLOTS.map(() => { const l = new THREE.LineSegments(gGeo, gMat); l.computeLineDistances(); l.position.set(0, -50, 0); l.frustumCulled = false; const f = new THREE.Mesh(fGeo, fMat); f.frustumCulled = false; l.add(f); scene.add(l); added.push(l); return l; });
+    const fr = fishRef.current;
+    const hkRing = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 24), new THREE.MeshStandardMaterial({ color: 0xe8423a, roughness: 0.35 }));
+    hkRing.rotation.x = Math.PI / 2;
+    const hkLine = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 1.6, 5).translate(0, 0.8 + 0.044, 0), new THREE.MeshBasicMaterial({ color: 0xf4f1ea }));
+    fr.hook.add(hkRing, hkLine);
+    fr.hook.traverse((o) => { o.frustumCulled = false; });
+    fr.hook.position.set(0, -50, 0);
+    scene.add(fr.hook);
+    added.push(fr.hook);
     gl.shadowMap.autoUpdate = false;
     gl.shadowMap.needsUpdate = true;
     return () => {
@@ -462,6 +474,12 @@ export default function House() {
       legoRay.setFromCamera(legoNdc, camera);
     };
     const down = (e: PointerEvent) => {
+      const fr = fishRef.current;
+      if (fr.on && !fr.done && fr.lift < 0 && fr.dip < 0) {
+        fr.dip = 0;
+        if (fr.sh && Math.hypot(fr.hook.position.x - fr.sh.position.x, fr.hook.position.z - fr.sh.position.z) < 0.08) { fr.lift = 0; el.style.cursor = ""; }
+        return;
+      }
       const lr = legoRef.current;
       if (!lr.on || lr.done) return;
       aim(e);
@@ -475,6 +493,13 @@ export default function House() {
       el.style.cursor = "grabbing";
     };
     const move = (e: PointerEvent) => {
+      const fr = fishRef.current;
+      if (fr.on) {
+        aim(e);
+        legoPlane.constant = -TUB.y;
+        if (legoRay.ray.intersectPlane(legoPlane, legoP)) fr.aim.set(THREE.MathUtils.clamp(legoP.x, TUB.x - 1.15, TUB.x + 1.15), TUB.y, THREE.MathUtils.clamp(legoP.z, TUB.z - 0.36, TUB.z + 0.36));
+        return;
+      }
       const lr = legoRef.current;
       if (!lr.on || lr.drag < 0) return;
       aim(e);
@@ -596,7 +621,55 @@ export default function House() {
         lgr.ghosts.forEach((g, k) => { g.visible = lgr.slot[k] < 0; });
       }
     }
-    if (!lgr.on) legoZoom(70, delta);
+    const fr = fishRef.current;
+    if (fr.on) {
+      const sh = fr.sh!;
+      if (game.mini !== "fish") {
+        fr.on = false;
+        fr.hook.position.set(0, -50, 0);
+        gl.domElement.style.cursor = "";
+      } else {
+        const kc = 1 - Math.exp(-delta * 4);
+        feet.x += (TUB.x - feet.x) * kc;
+        feet.z += (TUB.z + 0.05 - feet.z) * kc;
+        fr.cam = Math.min(1, fr.cam + delta * 1.5);
+        camera.position.lerp(tmpV.set(TUB.x, 2.25, TUB.z), THREE.MathUtils.smoothstep(fr.cam, 0, 1));
+        lgr.q.setFromEuler(legoE.set(-Math.PI / 2 + 0.001, 0, 0, "YXZ"));
+        camera.quaternion.slerp(lgr.q, Math.min(1, kc * 1.5));
+        legoZoom(48, delta);
+        const hk = fr.hook.position;
+        hk.x += (fr.aim.x - hk.x) * Math.min(1, delta * 6);
+        hk.z += (fr.aim.z - hk.z) * Math.min(1, delta * 6);
+        if (fr.dip >= 0) { fr.dip += delta; if (fr.dip > 0.35) fr.dip = -1; }
+        hk.y = TUB.y + 0.12 - (fr.dip >= 0 ? Math.sin((fr.dip / 0.35) * Math.PI) * 0.1 : 0) + Math.sin(now * 3) * 0.008;
+        if (fr.lift < 0 && !fr.done) {
+          fr.t += delta;
+          sh.position.set(TUB.x - 0.15 + Math.sin(fr.t * 0.55) * 0.75 + Math.sin(fr.t * 1.9) * 0.18, 0.16, TUB.z + Math.sin(fr.t * 0.8 + 1) * 0.26);
+          sh.rotateOnWorldAxis(fishUp, delta * 0.8);
+        } else if (fr.lift >= 0 && !fr.done) {
+          fr.lift += delta;
+          hk.y = TUB.y + fr.lift * 0.9;
+          sh.position.set(hk.x, hk.y - 0.01, hk.z);
+          if (fr.lift > 0.9) {
+            fr.done = true;
+            game.shards++;
+            const po = pocketRef.current;
+            if (po.o) endPocket(po.o);
+            scene.attach(sh);
+            po.o = sh;
+            po.p0.copy(sh.position);
+            sh.userData.pk = true;
+            sh.userData.fish = false;
+            sh.traverse((o) => { if (o.userData.fpMat) (o as THREE.Mesh).material = o.userData.fpMat; });
+            game.pocket = performance.now();
+            fr.hook.position.set(0, -50, 0);
+            window.dispatchEvent(new Event("lego-done"));
+          }
+        }
+        gl.shadowMap.needsUpdate = true;
+      }
+    }
+    if (!lgr.on && !fr.on) legoZoom(70, delta);
     const po = pocketRef.current;
     if (po.o) {
       const pk = (performance.now() - game.pocket) / 420;
@@ -633,7 +706,6 @@ export default function House() {
     }
     const aimAt = (p: THREE.Vector3, r: number, max: number) => { const d = camera.position.distanceTo(p); return d < max && ray.ray.distanceSqToPoint(p) < r * r && !(hit && hit.distance < d - 0.3); };
     const onFish = !!shardHit?.userData.fish;
-    game.hintSub = onFish ? "Il faut une canne" : "Trop haut";
     const onLego = !legoRef.current.done && !fedRef.current && !vr.held && !shardHit && aimAt(LEGO, 0.25, 1.6);
     const onKennel = game.keys.includes("bone") && aimAt(c.kennel.root.localToWorld(kennelP.set(0, 0.25, -0.35)), 0.3, 1.8);
     st.mid.copy(c.stool.position).setY(0.55);
@@ -647,7 +719,7 @@ export default function House() {
     }
     const SQ = SEATS[seatI];
     if (sofaHit) { if (SQ.wc) sofaMid.set(SQ.x, 0.62, SQ.z); else sofaMid.set(SQ.x + SQ.sit - 0.05, 0.62, THREE.MathUtils.clamp(tmpV.z, SQ.z - SQ.L + 0.3, SQ.z + SQ.L - 0.3)); }
-    const looked = onLego || onKennel ? null : st.held || onStool ? st : door ?? drw;
+    const looked = onLego || onKennel || onFish ? null : st.held || onStool ? st : door ?? drw;
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.pending === undefined && active.current !== door && waiting.current?.d !== door);
     if (st.held || onStool) game.hint = game.locked;
@@ -657,8 +729,8 @@ export default function House() {
     if (game.cine) game.hint = false;
     if ((sofaHit && free) || (peekHit && free) || game.sit || game.peek) game.hint = game.locked;
     game.hintText = onLego ? "Construire" : onKennel ? "Donner l'os" : onVac ? "Prendre" : vacDrop && !sofaHit && !peekHit ? "Poser" : shardHit ? (onFish ? "Pêcher" : "Ramasser") : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
-    game.hintLocked = !onLego && !onKennel && !!door && !drw && !!door.lock && !game.keys.includes(door.lock);
-    game.hintOff = !onLego && !onKennel && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked || (onFish && !game.keys.includes("rod"));
+    game.hintLocked = (onFish && !game.keys.includes("rod")) || (!onLego && !onKennel && !!door && !drw && !!door.lock && !game.keys.includes(door.lock));
+    game.hintOff = !onLego && !onKennel && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked;
     if (game.hint && !looked && (sofaHit || game.sit || peekHit || game.peek)) {
       if (game.sit || game.peek) game.hintPos.set(0, -0.7, 0); else if (peekHit) game.hintPos.copy(tmpV).setY(Math.max(tmpV.y, 0.3)).project(camera); else game.hintPos.copy(sofaMid).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
@@ -898,6 +970,19 @@ export default function House() {
         game.holding = false;
         st.meshes.forEach((o) => { o.userData.held = false; o.castShadow = true; });
         gl.shadowMap.needsUpdate = true;
+      } else if (onFish && free && game.keys.includes("rod")) {
+        const fr = fishRef.current;
+        fr.sh = shardHit as THREE.Mesh;
+        fr.on = true;
+        fr.done = false;
+        fr.lift = fr.dip = -1;
+        fr.cam = 0;
+        fr.aim.copy(TUB);
+        fr.hook.position.copy(TUB);
+        game.mini = "fish";
+        document.exitPointerLock();
+        gl.domElement.style.cursor = "crosshair";
+        window.dispatchEvent(new Event("lego-open"));
       } else if (shardHit && free && !onFish) {
         if (shardHit.userData.keyId && game.keys.length >= 3) {
           shardHit.visible = false;

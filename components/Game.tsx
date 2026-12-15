@@ -20,7 +20,6 @@ function Hint() {
   const txt = useRef<HTMLSpanElement>(null);
   const icon = useRef<HTMLImageElement>(null);
   const cap = useRef<HTMLSpanElement>(null);
-  const sub = useRef<HTMLElement>(null);
   const ring = useRef<SVGCircleElement>(null);
   useEffect(() => {
     let id = 0;
@@ -29,7 +28,6 @@ function Hint() {
       s.opacity = game.hint ? "1" : "0";
       txt.current!.textContent = game.hintText;
       el.current!.classList.toggle("off", game.hintOff);
-      sub.current!.textContent = game.hintSub;
       el.current!.classList.toggle("locked", game.hintLocked);
       el.current!.classList.toggle("hold", game.hintHold);
       const src = keyIcon(binds.interact, game.interactDown && game.hint);
@@ -56,7 +54,7 @@ function Hint() {
         <span ref={cap} className="cap" />
       </span>
       <span ref={txt} className="lbl">Ouvrir</span>
-      <em ref={sub}>Trop haut</em>
+      <em>Trop haut</em>
     </div>
   );
 }

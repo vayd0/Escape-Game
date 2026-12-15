@@ -811,7 +811,7 @@ export default function House() {
         const lr = legoRef.current;
         bg.traverse((o) => { if (o.userData.baseMat) (o as THREE.Mesh).material = o.userData.baseMat; });
         bg.position.copy(c.kennel.root.localToWorld(tmpV.set(-0.03, 0.022, -0.34)));
-        bg.quaternion.copy(c.kennel.root.quaternion).multiply(heldQ.setFromEuler(legoE.set(0, Math.PI / 2, -0.11)));
+        bg.quaternion.copy(c.kennel.root.quaternion).multiply(heldQ.setFromEuler(legoE.set(0, Math.PI / 2 + 0.35, -0.11)));
         bg.scale.setScalar(1);
         bg.visible = true;
         (bg.userData.hud as THREE.Group).visible = false;

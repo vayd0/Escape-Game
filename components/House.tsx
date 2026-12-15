@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { buildHouse, K } from "@/lib/buildHouse";
+import { buildHouse, K, planX, planZ } from "@/lib/buildHouse";
 import { game } from "@/lib/game";
 
 type Door = {
@@ -65,6 +65,9 @@ function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const REACH = 1.4;
+const SOFA_X = planX(598), SOFA_Z = planZ(321);
+const SOFA = new THREE.Box3(new THREE.Vector3(SOFA_X - 0.45, 0.06, SOFA_Z - 1.0), new THREE.Vector3(SOFA_X + 0.45, 0.85, SOFA_Z + 1.0));
+const sofaMid = new THREE.Vector3();
 const tmpV = new THREE.Vector3();
 
 export default function House() {
@@ -187,12 +190,21 @@ export default function House() {
     const st = stool.current;
     const onStool = !!hit?.object.userData.stool;
     st.mid.copy(c.stool.position).setY(0.55);
+    const sofaHit = !hit && !st.held && ray.ray.intersectBox(SOFA, tmpV) && tmpV.distanceTo(camera.position) < 1.8;
+    if (sofaHit || game.sit) {
+      sofaMid.set(SOFA_X - 0.1, 0.62, THREE.MathUtils.clamp(game.sit ? game.sitPos.z : tmpV.z, SOFA_Z - 0.7, SOFA_Z + 0.7));
+    }
     const looked = st.held || onStool ? st : door ?? drw;
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.target === door.closed && door.pending === undefined);
     if (st.held || onStool) game.hint = game.locked;
-    game.hintText = st.held ? "Lâcher" : onStool ? "Attraper" : drw && drw.target ? "Fermer" : "Ouvrir";
+    if ((sofaHit && free) || game.sit) game.hint = game.locked;
+    game.hintText = game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : st.held ? "Lâcher" : onStool ? "Attraper" : drw && drw.target ? "Fermer" : "Ouvrir";
     game.hintOff = !!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1);
+    if (game.hint && !looked && (sofaHit || game.sit)) {
+      if (game.sit) game.hintPos.set(0, -0.7, 0); else game.hintPos.copy(sofaMid).project(camera);
+      game.hintTilt[0] = game.hintTilt[1] = 0;
+    }
     if (game.hint && looked) {
       game.hintPos.copy(looked.mid).project(camera);
       const nx = Math.sin(looked.closed), nz = Math.cos(looked.closed);
@@ -202,7 +214,14 @@ export default function House() {
     }
     if (game.interact) {
       game.interact = false;
-      if (st.held) {
+      if (game.sit) {
+        game.sit = false;
+        game.feet.set(SOFA_X - 0.75, 0.06, game.sitPos.z);
+      } else if (sofaHit && free) {
+        game.sit = true;
+        game.sitPos.set(SOFA_X - 0.05, 0.42, sofaMid.z);
+        game.sitYaw = Math.PI / 2;
+      } else if (st.held) {
         st.held = false;
         game.holding = false;
         st.meshes.forEach((o) => { o.userData.held = false; o.castShadow = true; });

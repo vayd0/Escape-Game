@@ -12,3 +12,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .hint em { display: none; position: absolute; left: 50%; top: 100%; transform: translate(-50%, 8px); white-space: nowrap; font: 400 14px/1 system-ui, sans-serif; font-style: normal; color: #fff; background: rgba(0, 0, 0, 0.45); padding: 6px 10px; border-radius: 6px; }
 .hint.off { color: rgba(255, 255, 255, 0.4); background: rgba(40, 40, 40, 0.35); }
 .hint.off em { display: block; }
+.inv { position: absolute; right: 28px; bottom: 28px; width: 320px; pointer-events: none; }
+.inv path { fill: #080808; fill-opacity: 0.6; }

@@ -38,6 +38,9 @@ export const game = {
   crouch: false,
   holding: false,
   gripL: new Vector3(),
+  sit: false,
+  sitPos: new Vector3(),
+  sitYaw: 0,
   hintPos: new Vector3(),
   hintTilt: [0, 0],
 };

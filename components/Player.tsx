@@ -14,6 +14,8 @@ const KEYS: Record<string, [number, number]> = {
 };
 
 const RAY_HEIGHTS = [0.4, 0.62, 0.85, 1.0];
+const CROUCH_RAYS = [0.35, 0.5];
+const UP = new THREE.Vector3(0, 1, 0);
 
 export default function Player({ spawn = [0, 0.06, 0] as [number, number, number], yaw = 0 }) {
   const camera = useThree((s) => s.camera);
@@ -90,13 +92,14 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     if (step === 0) return false;
     s.dir.set(axis === "x" ? Math.sign(step) : 0, 0, axis === "z" ? Math.sign(step) : 0);
     s.ray.far = CHILD.radius + Math.abs(step);
-    for (const h of RAY_HEIGHTS) {
+    const rays = game.crouch ? CROUCH_RAYS : RAY_HEIGHTS;
+    for (const h of rays) {
       s.ray.set(s.tmp.set(s.feet.x, s.feet.y + h, s.feet.z), s.dir);
       if (s.ray.intersectObjects(s.near, false).length) return true;
     }
     const nx = s.feet.x + (axis === "x" ? step + Math.sign(step) * CHILD.radius * 0.5 : 0);
     const nz = s.feet.z + (axis === "z" ? step + Math.sign(step) * CHILD.radius * 0.5 : 0);
-    return groundAt(nx, nz, s.feet.y + RAY_HEIGHTS[0]) - s.feet.y > CHILD.step;
+    return groundAt(nx, nz, s.feet.y + rays[0]) - s.feet.y > CHILD.step;
   };
 
   useFrame((_, delta) => {
@@ -111,6 +114,21 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     s.euler.setFromQuaternion(camera.quaternion);
     const yawNow = s.euler.y;
     const fwdX = -Math.sin(yawNow), fwdZ = -Math.cos(yawNow);
+    if (game.sit) {
+      const k = 1 - Math.exp(-dt * 6);
+      s.feet.lerp(game.sitPos, k);
+      s.vel.set(0, 0, 0);
+      s.vy = 0;
+      s.euler.y += Math.atan2(Math.sin(game.sitYaw - s.euler.y), Math.cos(game.sitYaw - s.euler.y)) * k * (s.feet.distanceTo(game.sitPos) > 0.05 ? 1 : 0);
+      camera.quaternion.setFromEuler(s.euler);
+      game.crouch = false;
+      game.speed = 0;
+      s.eyeY += (s.feet.y + CHILD.eye - 0.4 - s.eyeY) * k;
+      camera.position.set(s.feet.x, s.eyeY, s.feet.z);
+      s.lastYaw = s.euler.y;
+      s.lastPitch = s.euler.x;
+      return;
+    }
     let wx = fwdX * iz - fwdZ * ix;
     let wz = fwdZ * iz + fwdX * ix;
     const len = Math.hypot(wx, wz);
@@ -123,7 +141,12 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       s.euler.x += (tp - s.euler.x) * kk;
       camera.quaternion.setFromEuler(s.euler);
     }
-    game.crouch = game.holding || s.pressed.has("KeyC") || s.pressed.has("ControlLeft");
+    const want = game.holding || s.pressed.has("KeyC") || s.pressed.has("ControlLeft");
+    if (!want && game.crouch) {
+      s.ray.set(s.tmp.set(s.feet.x, s.feet.y + 0.3, s.feet.z), UP);
+      s.ray.far = 0.75;
+      game.crouch = s.ray.intersectObjects(s.near, false).length > 0;
+    } else game.crouch = want;
     game.tip = !game.crouch && s.pressed.has("KeyQ");
     const speed = game.locked && len > 0 && !busy ? (game.crouch ? CHILD.walk * 0.5 : game.tip ? CHILD.walk * 0.6 : s.run ? CHILD.run : CHILD.walk) : 0;
     if (len > 0) { wx /= len; wz /= len; }
@@ -158,7 +181,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     game.bob += (moved / CHILD.stride) * Math.PI;
     const walk = Math.min(game.speed / CHILD.walk, 1.6);
 
-    s.eyeY += (s.feet.y + CHILD.eye + (game.tip ? 0.09 : 0) - (game.crouch ? 0.34 : 0) - s.eyeY) * (1 - Math.exp(-dt * 10));
+    s.eyeY += (s.feet.y + CHILD.eye + (game.tip ? 0.09 : 0) - (game.crouch ? 0.36 : 0) - s.eyeY) * (1 - Math.exp(-dt * 10));
     camera.position.set(
       s.feet.x + Math.cos(yawNow) * Math.sin(game.bob) * 0.012 * walk,
       s.eyeY - Math.abs(Math.sin(game.bob)) * 0.022 * walk,

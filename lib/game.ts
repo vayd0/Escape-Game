@@ -44,6 +44,8 @@ export const game = {
   press: false,
   seatY: 0.45,
   sitStart: 0,
+  sitPath: [] as Vector3[],
+  sitApproach: 0.45,
   standStart: -1e9,
   sitFrom: new Vector3(),
   standTo: new Vector3(),

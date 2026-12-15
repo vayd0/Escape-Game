@@ -121,29 +121,37 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       const sp = game.sitPos;
       let eyeOff = -0.4;
       if (game.sit) {
-        const t = (performance.now() - game.sitStart) / 1000;
+        const ta = game.sitApproach, t0 = (performance.now() - game.sitStart) / 1000, t = t0 - ta + 0.45;
         const fx = sp.x - 0.42;
         game.holding = game.press = t > 0.3 && t < 1.12;
         if (game.holding) {
-          game.handle.set(sp.x - 0.12, game.seatY, sp.z + 0.15);
-          game.gripL.set(sp.x - 0.12, game.seatY, sp.z - 0.15);
+          game.handle.set(sp.x - 0.14, game.seatY + 0.045, sp.z + 0.15);
+          game.gripL.set(sp.x - 0.14, game.seatY + 0.045, sp.z - 0.15);
         }
-        if (t < 0.45) {
-          const a = ez(t / 0.45);
-          s.feet.set(game.sitFrom.x + (fx - game.sitFrom.x) * a, game.sitFrom.y + (0.06 - game.sitFrom.y) * a, game.sitFrom.z + (sp.z - game.sitFrom.z) * a);
-          turnTo(-Math.PI / 2);
-          s.euler.x += (-0.35 - s.euler.x) * k;
-          eyeOff = -0.1 * a;
+        if (t0 < ta) {
+          const P = game.sitPath;
+          let total = 0;
+          for (let i = 1; i < P.length; i++) total += P[i].distanceTo(P[i - 1]);
+          let d = ez(t0 / ta) * total, i = 1;
+          while (i < P.length - 1 && d > P[i].distanceTo(P[i - 1])) { d -= P[i].distanceTo(P[i - 1]); i++; }
+          const sl = P[i].distanceTo(P[i - 1]) || 1;
+          s.feet.lerpVectors(P[i - 1], P[i], Math.min(1, d / sl));
+          const left = total * (1 - ez(t0 / ta));
+          turnTo(left < 0.35 ? -Math.PI / 2 : Math.atan2(-(P[i].x - P[i - 1].x), -(P[i].z - P[i - 1].z)));
+          s.euler.x += ((left < 0.35 ? -0.35 : -0.1) - s.euler.x) * k;
+          eyeOff = 0;
+          game.speed = 1.3;
+          game.bob += (1.3 * dt / CHILD.stride) * Math.PI;
         } else if (t < 1.0) {
           const b = ez((t - 0.45) / 0.55);
-          s.feet.set(fx + (sp.x - fx) * b, 0.06 + 0.44 * b + Math.sin(b * Math.PI) * 0.09, sp.z);
+          s.feet.set(fx + (sp.x - fx) * b, 0.06 + (sp.y + 0.02) * b + Math.sin(b * Math.PI) * 0.09, sp.z);
           turnTo(-Math.PI / 2);
           s.euler.x += (-0.65 - s.euler.x) * k;
           eyeOff = -0.1 - 0.25 * Math.sin(b * Math.PI) - 0.1 * b;
           s.euler.z = Math.sin(b * Math.PI * 2) * 0.05;
         } else if (t < 1.55) {
           const c = ez((t - 1.0) / 0.55);
-          s.feet.set(sp.x, 0.5 - 0.08 * c, sp.z);
+          s.feet.set(sp.x, sp.y + 0.08 - 0.08 * c, sp.z);
           s.euler.y = -Math.PI / 2 + Math.PI * c;
           s.euler.x += (-0.05 - s.euler.x) * k;
           s.euler.z = 0;
@@ -155,14 +163,14 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       } else {
         game.holding = game.press = false;
         const d = ez(standT);
-        s.feet.set(game.sitFrom.x + (game.standTo.x - game.sitFrom.x) * d, 0.42 + (0.06 - 0.42) * d + Math.sin(d * Math.PI) * 0.05, game.sitFrom.z + (game.standTo.z - game.sitFrom.z) * d);
+        s.feet.set(game.sitFrom.x + (game.standTo.x - game.sitFrom.x) * d, game.sitPos.y + (0.06 - game.sitPos.y) * d + Math.sin(d * Math.PI) * 0.05, game.sitFrom.z + (game.standTo.z - game.sitFrom.z) * d);
         eyeOff = -0.4 * (1 - d) - Math.sin(d * Math.PI) * 0.12;
       }
       s.vel.set(0, 0, 0);
       s.vy = 0;
       camera.quaternion.setFromEuler(s.euler);
       game.crouch = false;
-      game.speed = 0;
+      if (!(game.sit && performance.now() - game.sitStart < game.sitApproach * 1000)) game.speed = 0;
       s.eyeY += (s.feet.y + CHILD.eye + eyeOff - s.eyeY) * Math.min(1, dt * 14);
       camera.position.set(s.feet.x, s.eyeY, s.feet.z);
       s.lastYaw = s.euler.y;

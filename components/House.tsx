@@ -65,8 +65,12 @@ function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const REACH = 1.4;
-const SOFA_X = planX(598), SOFA_Z = planZ(321);
-const SOFA = new THREE.Box3(new THREE.Vector3(SOFA_X - 0.45, 0.06, SOFA_Z - 1.0), new THREE.Vector3(SOFA_X + 0.45, 0.85, SOFA_Z + 1.0));
+const SEATS = [
+  { x: planX(598), z: planZ(321), L: 1.0, D: 0.45, sit: 0.05 },
+  { x: planX(1224), z: planZ(162), L: 0.8, D: 0.6, sit: -0.35 },
+  { x: planX(1218), z: planZ(405), L: 0.85, D: 0.66, sit: -0.4 },
+].map((q) => ({ ...q, box: new THREE.Box3(new THREE.Vector3(q.x - q.D, 0.06, q.z - q.L), new THREE.Vector3(q.x + q.D, 0.85, q.z + q.L)) }));
+let seatI = 0;
 const sofaMid = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
@@ -76,7 +80,7 @@ export default function House() {
   const ctx = useRef<HouseCtx | null>(null);
   const active = useRef<Door | null>(null);
   const activeDrawer = useRef<Drawer | null>(null);
-  const stool = useRef({ pending: 0, box: new THREE.Box3(), held: false, idx: [] as number[], meshes: [] as THREE.Object3D[], dist: 0.5, ang: 0, mid: new THREE.Vector3(), closed: 0 });
+  const stool = useRef({ pending: 0, heldAt: 0, sv: 0, box: new THREE.Box3(), held: false, idx: [] as number[], meshes: [] as THREE.Object3D[], dist: 0.5, ang: 0, mid: new THREE.Vector3(), closed: 0 });
   const waiting = useRef<{ d: Door; since: number } | null>(null);
   const tools = useRef({ ray: new THREE.Raycaster(), dir: new THREE.Vector3(), doorMeshes: [] as THREE.Object3D[], hitMeshes: [] as THREE.Object3D[] });
 
@@ -191,10 +195,12 @@ export default function House() {
     const st = stool.current;
     const onStool = !!hit?.object.userData.stool;
     st.mid.copy(c.stool.position).setY(0.55);
-    const sofaHit = !hit && !st.held && ray.ray.intersectBox(SOFA, tmpV) && tmpV.distanceTo(camera.position) < 1.8;
-    if (sofaHit || game.sit) {
-      sofaMid.set(SOFA_X - 0.1, 0.62, THREE.MathUtils.clamp(game.sit ? game.sitPos.z : tmpV.z, SOFA_Z - 0.7, SOFA_Z + 0.7));
+    let sofaHit = false;
+    if (!hit && !st.held && !game.crouch && !game.sit) {
+      SEATS.forEach((q, i) => { if (!sofaHit && ray.ray.intersectBox(q.box, tmpV) && tmpV.distanceTo(camera.position) < 1.8) { sofaHit = true; seatI = i; } });
     }
+    const SQ = SEATS[seatI];
+    if (sofaHit) sofaMid.set(SQ.x + SQ.sit - 0.05, 0.62, THREE.MathUtils.clamp(tmpV.z, SQ.z - SQ.L + 0.3, SQ.z + SQ.L - 0.3));
     const looked = st.held || onStool ? st : door ?? drw;
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.target === door.closed && door.pending === undefined);
@@ -216,17 +222,17 @@ export default function House() {
     if (game.interact) {
       game.interact = false;
       if (game.sit) {
-        if (performance.now() - game.sitStart > 1600) {
+        if (performance.now() - game.sitStart > (game.sitApproach + 1.15) * 1000) {
           game.sit = false;
           game.standStart = performance.now();
           game.sitFrom.copy(game.feet);
-          game.standTo.set(SOFA_X - 0.72, 0.06, game.sitPos.z);
+          game.standTo.set(game.sitPos.x - 0.67, 0.06, game.sitPos.z);
         }
       } else if (sofaHit && free) {
         game.sit = true;
         game.sitStart = performance.now();
         game.sitFrom.copy(game.feet);
-        game.sitPos.set(SOFA_X - 0.05, 0.42, sofaMid.z);
+        game.sitPos.set(SQ.x + SQ.sit, 0.42, sofaMid.z);
         game.sitYaw = Math.PI / 2;
         ray.set(tmpV.set(game.sitPos.x - 0.12, 1.2, game.sitPos.z), DOWN);
         ray.far = 1.2;
@@ -235,8 +241,23 @@ export default function House() {
           return (h.object as THREE.Mesh).isMesh && m.visible && !(m instanceof THREE.ShaderMaterial);
         });
         game.seatY = seat ? seat.point.y : 0.45;
+        game.sitPos.y = game.seatY - 0.09;
+        const front = new THREE.Vector3(game.sitPos.x - 0.42, 0.06, sofaMid.z);
+        const path = [game.feet.clone()];
+        if (game.feet.x > SQ.x - SQ.D - 0.05) {
+          const ze = SQ.z + (Math.sign(game.feet.z - SQ.z) || 1) * (SQ.L + 0.3);
+          if (Math.abs(game.feet.z - SQ.z) < SQ.L + 0.25) path.push(new THREE.Vector3(Math.max(game.feet.x, SQ.x + SQ.D + 0.1), 0.06, ze));
+          path.push(new THREE.Vector3(SQ.x - SQ.D - 0.3, 0.06, ze));
+        }
+        path.push(front);
+        let len = 0;
+        for (let i = 1; i < path.length; i++) len += path[i].distanceTo(path[i - 1]);
+        game.sitPath = path;
+        game.sitApproach = Math.max(0.45, len / 1.3);
       } else if (st.held) {
         st.held = false;
+        c.stool.rotation.x = c.stool.rotation.z = 0;
+        c.stool.position.y = 0;
         game.holding = false;
         st.meshes.forEach((o) => { o.userData.held = false; o.castShadow = true; });
         gl.shadowMap.needsUpdate = true;
@@ -309,18 +330,28 @@ export default function House() {
       st.pending = 0;
       game.approach = false;
       st.held = true;
+      st.heldAt = now;
       st.dist = 0.4;
       game.holding = true;
       st.meshes.forEach((o) => { o.userData.held = true; o.castShadow = false; });
       gl.shadowMap.needsUpdate = true;
     }
     if (st.held) {
-      const yaw = Math.atan2(-dir.x, -dir.z);
-      const k = 1 - Math.exp(-delta * 10);
       const ox = c.stool.position.x, oz = c.stool.position.z, oy = c.stool.rotation.y;
-      c.stool.position.x += (feet.x - Math.sin(yaw) * st.dist - ox) * k;
-      c.stool.position.z += (feet.z - Math.cos(yaw) * st.dist - oz) * k;
-      c.stool.rotation.y += wrap(yaw + st.ang - oy) * k;
+      const yaw = Math.atan2(-dir.x, -dir.z);
+      const ramp = THREE.MathUtils.smoothstep(now - st.heldAt, 0.1, 0.45);
+      const k = (1 - Math.exp(-delta * 7)) * ramp, kr = (1 - Math.exp(-delta * 3.5)) * ramp;
+      const tx = feet.x - Math.sin(yaw) * st.dist, tz = feet.z - Math.cos(yaw) * st.dist;
+      c.stool.position.x += (tx - ox) * k;
+      c.stool.position.z += (tz - oz) * k;
+      const lag = Math.hypot(c.stool.position.x - tx, c.stool.position.z - tz), ml = 0.1 + 0.5 * (1 - ramp);
+      if (lag > ml) { c.stool.position.x = tx + (c.stool.position.x - tx) * ml / lag; c.stool.position.z = tz + (c.stool.position.z - tz) * ml / lag; }
+      c.stool.rotation.y += wrap(yaw + st.ang - oy) * kr;
+      const sv = Math.min(1, Math.hypot(c.stool.position.x - ox, c.stool.position.z - oz) / Math.max(delta, 1e-3) / 0.8);
+      st.sv += (sv - st.sv) * (1 - Math.exp(-delta * 8));
+      c.stool.rotation.z = Math.sin(now * 17) * 0.012 * st.sv;
+      c.stool.rotation.x = Math.sin(now * 11 + 1) * 0.008 * st.sv;
+      c.stool.position.y = Math.abs(Math.sin(now * 17)) * 0.004 * st.sv;
       c.stool.updateMatrixWorld(true);
       st.box.setFromObject(c.stool);
       st.box.min.y = 0.12;

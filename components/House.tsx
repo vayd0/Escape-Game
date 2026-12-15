@@ -462,7 +462,7 @@ export default function House() {
     if (vs.state >= 2 && cineRef.current.done) {
       let best = REACH;
       for (const sh of c.vase.shards) {
-        if (!sh.visible || !sh.userData.rest) continue;
+        if (!sh.visible || !sh.userData.rest || (sh.userData.ash && vacRef.current.ash > 0.2)) continue;
         const wp = sh.getWorldPosition(sh.userData.wp ??= new THREE.Vector3());
         const r = Math.max(sh.geometry.boundingSphere!.radius, 0.04);
         const d = camera.position.distanceTo(wp);
@@ -581,7 +581,7 @@ export default function House() {
       held.visible = true;
       const torch = heldId === "torch";
       game.carryKind = "torch";
-      const hg = [1.2, 0, 0.17, -0.17, -0.42];
+      const hg = torch ? [0.2, -0.9, 0.17, -0.17, -0.42] : [1.2, 0, 0.17, -0.17, -0.42];
       vacG.set(hg[2], hg[3], hg[4]);
       gripHand(game.handLocal, hBx.set(0, Math.sin(hg[0]), -Math.cos(hg[0])), hBy.set(Math.cos(hg[1]), Math.sin(hg[1]), 0), vacG);
       if (torch) heldIt.makeRotationX(-Math.PI / 2).setPosition(vacG.x, vacG.y, vacG.z - 0.03);
@@ -913,7 +913,7 @@ export default function House() {
       vs.mound = mound;
       const ashS = c.vase.shards.find((o) => o.userData.ash)!;
       ashS.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, 1.1, 0, "YXZ"));
-      ashS.position.set(mound.position.x + 0.16, mound.position.y + 0.006 + ashS.geometry.boundingBox!.getSize(floorO).z / 2, mound.position.z);
+      ashS.position.set(mound.position.x + 0.02, mound.position.y, mound.position.z);
       ashS.userData.rest = true;
       vs.ash = { grains: mk(140, 0x5a5652, 0.012, 1), dust: mk(50, 0xa29c94, 0.05, 0.5), pile, t: 0, y: at.y - 0.006 };
     };

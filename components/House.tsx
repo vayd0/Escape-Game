@@ -581,7 +581,7 @@ export default function House() {
       held.visible = true;
       const torch = heldId === "torch";
       game.carryKind = "torch";
-      const hg = torch ? [0.2, -0.9, 0.17, -0.17, -0.42] : [1.2, 0, 0.17, -0.17, -0.42];
+      const hg = torch ? [1.2, -0.8, 0.17, -0.17, -0.42] : [1.2, 0, 0.17, -0.17, -0.42];
       vacG.set(hg[2], hg[3], hg[4]);
       gripHand(game.handLocal, hBx.set(0, Math.sin(hg[0]), -Math.cos(hg[0])), hBy.set(Math.cos(hg[1]), Math.sin(hg[1]), 0), vacG);
       if (torch) heldIt.makeRotationX(-Math.PI / 2).setPosition(vacG.x, vacG.y, vacG.z - 0.03);

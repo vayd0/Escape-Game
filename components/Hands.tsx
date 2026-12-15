@@ -322,7 +322,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     material.uniforms.uArm.value.set(lx / al, ly / al, lz / al, al);
     B.set([lx, ly, lz, 0.32], 23 * 4);
     const half = Math.hypot(hp[0] - SHOULDER[0], hp[1] - SHOULDER[1], hp[2] - SHOULDER[2]) / 2;
-    material.uniforms.uBound.value.set((hp[0] + SHOULDER[0]) / 2, (hp[1] + SHOULDER[1]) / 2, (hp[2] + SHOULDER[2]) / 2, half + 1.2);
+    material.uniforms.uBound.value.set((hp[0] + SHOULDER[0]) / 2, (hp[1] + SHOULDER[1]) / 2, (hp[2] + SHOULDER[2]) / 2, half + 1.9);
     if (two > 0.01) {
       const kl = camera.worldToLocal(knob.current.copy(game.gripL)).multiplyScalar(10);
       const hl: V3 = [-1.0 + (kl.x - PP.x + 1.0) * two, -4.5 + (kl.y + PP.y + 4.5) * two, -2.1 + (kl.z + PP.z + 2.1) * two];
@@ -336,7 +336,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
       material2.uniforms.uArm.value.set(mx / ml, my / ml, mz / ml, ml);
       B.set([mx, my, mz, 0.32], (N + 23) * 4);
       const h2 = Math.hypot(hl[0] - S2[0], hl[1] - S2[1], hl[2] - S2[2]) / 2;
-      material2.uniforms.uBound.value.set((hl[0] + S2[0]) / 2, (hl[1] + S2[1]) / 2, (hl[2] + S2[2]) / 2, h2 + 1.2);
+      material2.uniforms.uBound.value.set((hl[0] + S2[0]) / 2, (hl[1] + S2[1]) / 2, (hl[2] + S2[2]) / 2, h2 + 1.9);
       material2.uniforms.uRes.value.set(size.width, size.height);
     }
     material.uniforms.uRes.value.set(size.width, size.height);

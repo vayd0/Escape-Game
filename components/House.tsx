@@ -629,8 +629,6 @@ export default function House() {
         gl.domElement.style.cursor = "";
       } else {
         const kc = 1 - Math.exp(-delta * 4);
-        feet.x += (TUB.x - feet.x) * kc;
-        feet.z += (TUB.z + 0.05 - feet.z) * kc;
         fr.cam = Math.min(1, fr.cam + delta * 1.5);
         camera.position.lerp(tmpV.set(TUB.x, 2.25, TUB.z), THREE.MathUtils.smoothstep(fr.cam, 0, 1));
         lgr.q.setFromEuler(legoE.set(-Math.PI / 2 + 0.001, 0, 0, "YXZ"));

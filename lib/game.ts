@@ -40,6 +40,7 @@ export const game = {
   hintText: "Ouvrir",
   hintOff: false,
   hintLocked: false,
+  hintSub: "Trop haut",
   tip: false,
   crouch: false,
   holding: false,

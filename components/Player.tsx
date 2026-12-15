@@ -108,7 +108,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     const rays = game.crouch ? CROUCH_RAYS : RAY_HEIGHTS;
     for (const h of rays) {
       s.ray.set(s.tmp.set(s.feet.x, s.feet.y + h, s.feet.z), s.dir);
-      if (s.ray.intersectObjects(s.near, false).length) return true;
+      if (s.ray.intersectObjects(s.near, false).some((h) => !(h.object.userData.climb && s.feet.y > 0.12))) return true;
     }
     const fx = s.feet.x + (axis === "x" ? step : 0), fz = s.feet.z + (axis === "z" ? step : 0);
     for (const b of s.dyn) {
@@ -119,7 +119,10 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     }
     const nx = s.feet.x + (axis === "x" ? step + Math.sign(step) * CHILD.radius * 0.5 : 0);
     const nz = s.feet.z + (axis === "z" ? step + Math.sign(step) * CHILD.radius * 0.5 : 0);
-    return groundAt(nx, nz, s.feet.y + rays[0]) - s.feet.y > CHILD.step;
+    s.ray.set(s.tmp.set(nx, s.feet.y + rays[0], nz), s.down);
+    s.ray.far = 6;
+    const gh = s.ray.intersectObjects(s.near, false)[0];
+    return !!gh && !(gh.object.userData.climb && s.feet.y > 0.12) && gh.point.y - s.feet.y > CHILD.step;
   };
 
   useFrame((_, delta) => {

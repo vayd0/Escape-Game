@@ -632,6 +632,8 @@ export default function House() {
       }
     }
     const aimAt = (p: THREE.Vector3, r: number, max: number) => { const d = camera.position.distanceTo(p); return d < max && ray.ray.distanceSqToPoint(p) < r * r && !(hit && hit.distance < d - 0.3); };
+    const onFish = !!shardHit?.userData.fish;
+    game.hintSub = onFish ? "Il faut une canne" : "Trop haut";
     const onLego = !legoRef.current.done && !fedRef.current && !vr.held && !shardHit && aimAt(LEGO, 0.25, 1.6);
     const onKennel = game.keys.includes("bone") && aimAt(c.kennel.root.localToWorld(kennelP.set(0, 0.25, -0.35)), 0.3, 1.8);
     st.mid.copy(c.stool.position).setY(0.55);
@@ -654,9 +656,9 @@ export default function House() {
     if (vacDrop) game.hint = free;
     if (game.cine) game.hint = false;
     if ((sofaHit && free) || (peekHit && free) || game.sit || game.peek) game.hint = game.locked;
-    game.hintText = onLego ? "Construire" : onKennel ? "Donner l'os" : onVac ? "Prendre" : vacDrop && !sofaHit && !peekHit ? "Poser" : shardHit ? "Ramasser" : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
+    game.hintText = onLego ? "Construire" : onKennel ? "Donner l'os" : onVac ? "Prendre" : vacDrop && !sofaHit && !peekHit ? "Poser" : shardHit ? (onFish ? "Pêcher" : "Ramasser") : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
     game.hintLocked = !onLego && !onKennel && !!door && !drw && !!door.lock && !game.keys.includes(door.lock);
-    game.hintOff = !onLego && !onKennel && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked;
+    game.hintOff = !onLego && !onKennel && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked || (onFish && !game.keys.includes("rod"));
     if (game.hint && !looked && (sofaHit || game.sit || peekHit || game.peek)) {
       if (game.sit || game.peek) game.hintPos.set(0, -0.7, 0); else if (peekHit) game.hintPos.copy(tmpV).setY(Math.max(tmpV.y, 0.3)).project(camera); else game.hintPos.copy(sofaMid).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
@@ -896,7 +898,7 @@ export default function House() {
         game.holding = false;
         st.meshes.forEach((o) => { o.userData.held = false; o.castShadow = true; });
         gl.shadowMap.needsUpdate = true;
-      } else if (shardHit && free) {
+      } else if (shardHit && free && !onFish) {
         if (shardHit.userData.keyId && game.keys.length >= 3) {
           shardHit.visible = false;
           const di = game.hand >= 0 ? game.hand : 0;
@@ -1279,7 +1281,7 @@ export default function House() {
             c.mobile.add(str);
           },
           (sh) => { const p = c.kennel.root.localToWorld(new THREE.Vector3(0.17, 0, -0.48)); flat(sh, p.x, p.z); sh.userData.kennel = true; },
-          (sh) => flat(sh, planX(170), planZ(462), 0.16),
+          (sh) => { flat(sh, planX(170), planZ(462), 0.16); sh.userData.fish = true; },
           (sh) => {
             scene.attach(sh);
             sh.quaternion.setFromAxisAngle(UP, -Math.PI / 2 - (sh.userData.mid as number));

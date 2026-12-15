@@ -602,8 +602,8 @@ export default function House() {
       gripHand(game.handLocal, hBx.set(0, Math.sin(hg[0]), -Math.cos(hg[0])), hBy.set(Math.cos(hg[1]), Math.sin(hg[1]), 0), vacG);
       if (torch) heldIt.makeRotationX(-Math.PI / 2).setPosition(vacG.x + HOLE.x, vacG.y + HOLE.y, vacG.z + HOLE.z);
       else {
-        heldIt.makeRotationFromQuaternion(heldQ.setFromUnitVectors(DOWN, hBx.set(0.25, Math.sin(hg[0]), -Math.cos(hg[0])).normalize())).multiply(heldS.makeRotationY(Math.PI / 2));
-        heldIt.setPosition(vacG.x + hBx.x * 0.02, vacG.y + hBx.y * 0.02, vacG.z + hBx.z * 0.02);
+        heldIt.makeRotationFromQuaternion(heldQ.setFromUnitVectors(DOWN, hBx.set(-0.5, 0.1, -1).normalize())).multiply(heldS.makeRotationY(Math.PI / 2));
+        heldIt.setPosition(vacG.x + HOLE.x, vacG.y + HOLE.y - 0.01, vacG.z + HOLE.z);
       }
       camera.updateMatrixWorld();
       heldM.copy(camera.matrixWorld).multiply(heldIt);

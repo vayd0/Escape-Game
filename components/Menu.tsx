@@ -14,8 +14,8 @@ const COLORS: Record<string, [string, string]> = {
   ve: ["#42944A", "#25632B"],
 };
 const WORDS: { id: string; size: number; letters: [string, string, number, number][] }[] = [
-  { id: "play", size: 0.145, letters: [["J", "or", -4.2, 1], ["O", "bl", -2.1, 1], ["U", "ja", 2, -5], ["E", "ma", -7.8, 4], ["R", "ro", -3.9, -3]] },
-  { id: "settings", size: 0.078, letters: [["P", "ro", 3.5, 5], ["A", "ve", 3.4, 5], ["R", "or", -1.7, 4], ["A", "bl", -0.9, 5], ["M", "ja", 6.1, -5], ["È", "ma", -5.8, -3], ["T", "ro", 7.4, -1], ["R", "ve", 2, -2], ["E", "or", 0.1, -1], ["S", "bl", -2.4, 1]] },
+  { id: "play", size: 0.07, letters: [["J", "or", -4.2, 1], ["O", "bl", -2.1, 1], ["U", "ja", 2, -5], ["E", "ma", -7.8, 4], ["R", "ro", -3.9, -3]] },
+  { id: "settings", size: 0.07, letters: [["P", "ro", 3.5, 5], ["A", "ve", 3.4, 5], ["R", "or", -1.7, 4], ["A", "bl", -0.9, 5], ["M", "ja", 6.1, -5], ["È", "ma", -5.8, -3], ["T", "ro", 7.4, -1], ["R", "ve", 2, -2], ["E", "or", 0.1, -1], ["S", "bl", -2.4, 1]] },
 ];
 const LAYERS = 9;
 const DEPTH = 0.008;
@@ -141,9 +141,9 @@ export default function Menu() {
       if (!cache.has(k)) cache.set(k, glyph(ch, col, fam, rim));
       return cache.get(k)!;
     };
-    const tops = [lb.max.y - 0.42, lb.max.y - 0.56];
-    const offs = [0.03, -0.01];
-    const tilt = [0.05, -0.03];
+    const tops = [lb.max.y - 0.46, lb.max.y - 0.57];
+    const offs = [-0.085, -0.01];
+    const tilt = [0.02, -0.015];
     WORDS.forEach((w, wi) => {
       const group = new THREE.Group();
       const letters: THREE.Group[] = [];
@@ -166,15 +166,15 @@ export default function Menu() {
       f.low.attach(group);
     });
     const st = await stickerTextures();
-    const logo = magnet(st.top, st.side, 0.25, new THREE.Color("#d9d4ca"));
-    logo.position.set(cx - 0.1, lb.max.y - 0.15, fz - 0.002);
-    logo.rotation.set(0, Math.PI, -0.07);
+    const logo = magnet(st.top, st.side, 0.2, new THREE.Color("#d9d4ca"));
+    logo.position.set(cx + 0.14, lb.max.y - 0.41, fz - 0.002);
+    logo.rotation.set(0, Math.PI, 0.05);
     f.low.attach(logo);
     saved.current.copy(camera.quaternion);
-    const mid = new THREE.Vector3(cx, lb.max.y - 0.36, fz);
+    const mid = new THREE.Vector3(cx, lb.max.y - 0.47, fz);
     view.current = {
-      pos: new THREE.Vector3(cx - 0.02, mid.y + 0.04, fz - 0.58),
-      quat: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(cx - 0.02, mid.y + 0.04, fz - 0.58), mid, new THREE.Vector3(0, 1, 0))),
+      pos: new THREE.Vector3(cx - 0.02, mid.y + 0.04, fz - 0.42),
+      quat: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(cx - 0.02, mid.y + 0.04, fz - 0.42), mid, new THREE.Vector3(0, 1, 0))),
     };
   };
 
@@ -221,9 +221,9 @@ export default function Menu() {
           u.lift = 0;
           u.v = Math.abs(u.v) > 0.6 ? -u.v * 0.25 : 0;
         }
-        const a = u.lift * 0.55, r = u.size / 2;
+        const a = u.lift * 0.18, r = u.size / 2;
         l.rotation.set(a, 0, u.rot * (1 - u.lift * 0.5));
-        l.position.set(u.base.x, u.base.y - r + r * Math.cos(a), u.base.z + r * Math.sin(a) + u.lift * 0.006);
+        l.position.set(u.base.x, u.base.y - r + r * Math.cos(a), u.base.z + r * Math.sin(a) + u.lift * 0.03);
       });
     });
   });

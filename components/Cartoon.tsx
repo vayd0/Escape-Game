@@ -62,18 +62,23 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float h1 = abs(fract((fc.x + fc.y) / 11.0 + wob) - 0.5);
   float h2 = abs(fract((fc.x - fc.y) / 10.0 + wob * 0.8 + 0.3) - 0.5);
   float h3 = abs(fract(fc.y / 7.0 + wob * 0.6 + 0.6) - 0.5);
-  float s1 = smoothstep(0.46, 0.3, l), s2 = smoothstep(0.3, 0.17, l), s3 = smoothstep(0.17, 0.06, l);
+  float s1 = smoothstep(0.4, 0.24, l), s2 = smoothstep(0.24, 0.12, l), s3 = smoothstep(0.12, 0.04, l);
   float hatch = smoothstep(mix(0.02, 0.16, s1), mix(0.0, 0.09, s1), h1) * step(0.001, s1);
   hatch = max(hatch, smoothstep(mix(0.02, 0.14, s2), mix(0.0, 0.07, s2), h2) * step(0.001, s2));
   hatch = max(hatch, smoothstep(mix(0.02, 0.15, s3), mix(0.0, 0.08, s3), h3) * step(0.001, s3));
   hatch *= 0.7 + 0.3 * vnoise(fc * 0.12 + st);
 
   float grain = vnoise(fc * 0.9) * 0.6 + vnoise(fc * 0.18 + 3.0) * 0.4;
-  vec3 paper = uPaper * (0.96 + grain * 0.05);
-  vec3 tint = c / max(max(c.r, max(c.g, c.b)), 0.05);
-  paper = mix(paper, paper * mix(vec3(1.0), tint, 0.5), 0.22);
-  c = mix(paper, uInk, hatch * 0.45);
-  c = mix(c, uInk, ink);
+  float lt = pow(max(l, 0.0), 0.8);
+  float lq = (floor(lt * 3.0) + smoothstep(0.3, 0.7, fract(lt * 3.0))) / 3.0;
+  vec3 hue = c / max(max(c.r, max(c.g, c.b)), 0.04);
+  hue = mix(vec3(dot(hue, vec3(0.333))), hue, 0.85);
+  vec3 base = hue * mix(0.62, 1.0, lq);
+  base = mix(base, vec3(1.0), 0.18) * uPaper * (0.95 + grain * 0.06);
+  vec3 shadeCol = hue * 0.42 * mix(vec3(1.0), uInk * 3.0, 0.25);
+  vec3 lineCol = mix(hue * 0.22, uInk, 0.45);
+  c = mix(base, shadeCol, hatch * 0.6);
+  c = mix(c, lineCol, ink);
 
   vec2 dv = uv - 0.5;
   c *= 1.0 - dot(dv, dv) * 0.2;

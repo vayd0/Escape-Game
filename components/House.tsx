@@ -325,7 +325,7 @@ export default function House() {
     if (onVase || shardHit) game.hint = free;
     if (game.cine) game.hint = false;
     if ((sofaHit && free) || (peekHit && free) || game.sit || game.peek) game.hint = game.locked;
-    game.hintText = game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
+    game.hintText = shardHit ? "Ramasser" : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
     game.hintOff = !!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1);
     if (game.hint && !looked && (sofaHit || game.sit || peekHit || game.peek)) {
       if (game.sit || game.peek) game.hintPos.set(0, -0.7, 0); else if (peekHit) game.hintPos.copy(tmpV).setY(Math.max(tmpV.y, 0.3)).project(camera); else game.hintPos.copy(sofaMid).project(camera);
@@ -356,12 +356,12 @@ export default function House() {
     if (game.cine) game.interact = false;
     if (game.interact) {
       game.interact = false;
-      if (game.peek) {
+      if (game.peek && !shardHit) {
         if (performance.now() - game.peekStart > 1300) {
           game.peek = false;
           game.peekEnd = performance.now();
         }
-      } else if (peekHit && free) {
+      } else if (peekHit && free && !shardHit) {
         const dx = feet.x - SQ.x, dz = feet.z - SQ.z;
         const sideX = Math.abs(dx) - SQ.D > Math.abs(dz) - SQ.L;
         const nx = sideX ? Math.sign(dx) || 1 : 0, nz = sideX ? 0 : Math.sign(dz) || 1;
@@ -381,7 +381,7 @@ export default function House() {
           game.sitFrom.copy(game.feet);
           game.standTo.copy(game.sitPos).addScaledVector(game.sitDir, 0.67).setY(0.06);
         }
-      } else if (sofaHit && free) {
+      } else if (sofaHit && free && !shardHit) {
         game.sit = true;
         game.sitStart = performance.now();
         game.sitFrom.copy(game.feet);

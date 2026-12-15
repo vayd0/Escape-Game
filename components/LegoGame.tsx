@@ -14,8 +14,7 @@ export default function LegoGame() {
     return () => { window.removeEventListener("lego-open", open); window.removeEventListener("lego-done", done); };
   }, []);
 
-  const close = (built: boolean) => {
-    if (built) game.bone = true;
+  const close = () => {
     game.mini = "";
     setState("");
     game.lock();
@@ -26,9 +25,9 @@ export default function LegoGame() {
     <div className="lego">
       <h2>{state === "done" ? "Un os tout neuf !" : "Construis un os pour le chien"}</h2>
       {state === "done" ? (
-        <button className="toggle back" onClick={() => close(true)}><span>Prendre l&apos;os</span></button>
+        <button className="toggle back" onClick={close}><span>Terminer</span></button>
       ) : (
-        <button className="lego-x" onClick={() => close(false)} aria-label="Fermer">✕</button>
+        <button className="lego-x" onClick={close} aria-label="Fermer">✕</button>
       )}
     </div>
   );

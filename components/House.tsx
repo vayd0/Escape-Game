@@ -158,7 +158,7 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
 const LEGO = new THREE.Vector3(planX(1046), 0.1, planZ(150)), kennelP = new THREE.Vector3();
 const LS = 1.6, ST = 0.016 * LS, LSLOTS = [[4, 0, 0], [8, 0, 0], [12, 0, 0], [1, 0, Math.PI / 2], [15, 0, Math.PI / 2]];
-const legoPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), legoNdc = new THREE.Vector2(), legoP = new THREE.Vector3(), legoRay = new THREE.Raycaster();
+const legoPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), legoNdc = new THREE.Vector2(), legoP = new THREE.Vector3(), legoRay = new THREE.Raycaster(), legoE = new THREE.Euler();
 const heldQ = new THREE.Quaternion(), gripW = new THREE.Vector3(), FWD = new THREE.Vector3(0, 0, -1), HOLE = new THREE.Vector3(0, 0.019, -0.0375);
 const dropV = new THREE.Vector3(), vacG = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 const FIST = new THREE.Vector3(0, -0.26, -0.57), gripX = new THREE.Vector3(), gripZ = new THREE.Vector3();
@@ -264,7 +264,7 @@ export default function House() {
   });
   const vacRef = useRef({ held: false, run: 0, ph: 0, ash: 1 });
   const fedRef = useRef(false);
-  const legoRef = useRef({ on: false, done: false, bricks: [] as THREE.Group[], ghosts: [] as THREE.LineSegments[], slot: [] as number[], at: [] as number[], o: new THREE.Vector3(), yaw: 0, drag: -1, snap: -1, q: new THREE.Quaternion() });
+  const legoRef = useRef({ on: false, done: false, bricks: [] as THREE.Group[], ghosts: [] as THREE.LineSegments[], slot: [] as number[], at: [] as number[], o: new THREE.Vector3(), yaw: 0, drag: -1, snap: -1, q: new THREE.Quaternion(), bone: null as THREE.Group | null, ready: false });
   const slotPos = (k: number, out: THREE.Vector3) => {
     const lr = legoRef.current, x = (LSLOTS[k][0] - 8) * ST, z = LSLOTS[k][1] * ST, cy = Math.cos(lr.yaw), sy = Math.sin(lr.yaw);
     return out.set(lr.o.x + x * cy + z * sy, lr.o.y, lr.o.z - x * sy + z * cy);
@@ -500,13 +500,21 @@ export default function House() {
       lr.drag = lr.snap = -1;
       el.style.cursor = "grab";
       gl.shadowMap.needsUpdate = true;
-      if (lr.slot.every((v) => v >= 0)) { lr.done = true; el.style.cursor = ""; window.dispatchEvent(new Event("lego-done")); }
+      if (lr.slot.every((v) => v >= 0)) {
+        lr.done = true;
+        el.style.cursor = "";
+        lr.bone = new THREE.Group();
+        lr.bone.position.copy(lr.o);
+        scene.add(lr.bone);
+        lr.bricks.forEach((k) => lr.bone!.attach(k));
+        window.dispatchEvent(new Event("lego-done"));
+      }
     };
     el.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     return () => { el.removeEventListener("pointerdown", down); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
-  }, [gl, camera]);
+  }, [gl, camera, scene]);
 
   useFrame((state, delta) => {
     const c = ctx.current;
@@ -564,11 +572,16 @@ export default function House() {
       if (game.mini !== "lego") {
         lgr.on = false;
         lgr.ghosts.forEach((g) => g.position.set(0, -50, 0));
-        if (lgr.done) lgr.bricks.forEach((b) => b.position.set(0, -50, 0));
+        lgr.ready = lgr.done;
         gl.domElement.style.cursor = "";
         gl.shadowMap.needsUpdate = true;
       } else {
-        camera.quaternion.slerp(lgr.q, 1 - Math.exp(-delta * 6));
+        const kc = 1 - Math.exp(-delta * 4);
+        feet.x += (LEGO.x + 1.05 - feet.x) * kc;
+        feet.z += (LEGO.z - 0.12 - feet.z) * kc;
+        tmpV.set(LEGO.x + 0.38, 0.06, LEGO.z - 0.07);
+        lgr.q.setFromEuler(legoE.set(Math.atan2(tmpV.y - camera.position.y, Math.hypot(tmpV.x - camera.position.x, tmpV.z - camera.position.z)), Math.atan2(camera.position.x - tmpV.x, camera.position.z - tmpV.z), 0, "YXZ"));
+        camera.quaternion.slerp(lgr.q, Math.min(1, kc * 1.5));
         legoZoom(40, delta);
         (lgr.ghosts[0].material as THREE.LineDashedMaterial).opacity = 0.7 + 0.3 * Math.sin(now * 5);
         ((lgr.ghosts[0].children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.12 * Math.sin(now * 5);
@@ -610,7 +623,8 @@ export default function House() {
       }
     }
     const aimAt = (p: THREE.Vector3, r: number, max: number) => { const d = camera.position.distanceTo(p); return d < max && ray.ray.distanceSqToPoint(p) < r * r && !(hit && hit.distance < d - 0.3); };
-    const onLego = !game.bone && !fedRef.current && !vr.held && !shardHit && aimAt(LEGO, 0.25, 1.6);
+    const onBone = legoRef.current.ready && aimAt(legoRef.current.o, 0.28, 1.8);
+    const onLego = !onBone && !legoRef.current.done && !game.bone && !fedRef.current && !vr.held && !shardHit && aimAt(LEGO, 0.25, 1.6);
     const onKennel = game.bone && aimAt(c.kennel.root.localToWorld(kennelP.set(0, 0.25, -0.35)), 0.3, 1.8);
     st.mid.copy(c.stool.position).setY(0.55);
     let sofaHit = false;
@@ -623,25 +637,25 @@ export default function House() {
     }
     const SQ = SEATS[seatI];
     if (sofaHit) { if (SQ.wc) sofaMid.set(SQ.x, 0.62, SQ.z); else sofaMid.set(SQ.x + SQ.sit - 0.05, 0.62, THREE.MathUtils.clamp(tmpV.z, SQ.z - SQ.L + 0.3, SQ.z + SQ.L - 0.3)); }
-    const looked = onLego || onKennel ? null : st.held || onStool ? st : door ?? drw;
+    const looked = onLego || onKennel || onBone ? null : st.held || onStool ? st : door ?? drw;
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.pending === undefined && active.current !== door && waiting.current?.d !== door);
     if (st.held || onStool) game.hint = game.locked;
-    if (onVase || shardHit || onVac || onLego || onKennel) game.hint = free;
+    if (onVase || shardHit || onVac || onLego || onKennel || onBone) game.hint = free;
     const vacDrop = vr.held && !looked && !shardHit && !onVase;
     if (vacDrop) game.hint = free;
     if (game.cine) game.hint = false;
     if ((sofaHit && free) || (peekHit && free) || game.sit || game.peek) game.hint = game.locked;
-    game.hintText = onLego ? "Construire" : onKennel ? "Donner l'os" : onVac ? "Prendre" : vacDrop && !sofaHit && !peekHit ? "Poser" : shardHit ? "Ramasser" : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
-    game.hintLocked = !onLego && !onKennel && !!door && !drw && !!door.lock && !game.keys.includes(door.lock);
-    game.hintOff = !onLego && !onKennel && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked;
+    game.hintText = onBone ? "Ramasser" : onLego ? "Construire" : onKennel ? "Donner l'os" : onVac ? "Prendre" : vacDrop && !sofaHit && !peekHit ? "Poser" : shardHit ? "Ramasser" : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
+    game.hintLocked = !onLego && !onKennel && !onBone && !!door && !drw && !!door.lock && !game.keys.includes(door.lock);
+    game.hintOff = !onLego && !onKennel && !onBone && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked;
     if (game.hint && !looked && (sofaHit || game.sit || peekHit || game.peek)) {
       if (game.sit || game.peek) game.hintPos.set(0, -0.7, 0); else if (peekHit) game.hintPos.copy(tmpV).setY(Math.max(tmpV.y, 0.3)).project(camera); else game.hintPos.copy(sofaMid).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
     }
     if (game.hint && vacDrop && !sofaHit && !peekHit) { game.hintPos.set(0, -0.7, 0); game.hintTilt[0] = game.hintTilt[1] = 0; }
-    if (game.hint && (onVase || shardHit || onVac || onLego || onKennel)) {
-      if (onLego || onKennel) game.hintPos.copy(onLego ? LEGO : kennelP).setY((onLego ? LEGO : kennelP).y + 0.3).project(camera);
+    if (game.hint && (onVase || shardHit || onVac || onLego || onKennel || onBone)) {
+      if (onLego || onKennel || onBone) { const hp = onBone ? legoRef.current.o : onLego ? LEGO : kennelP; game.hintPos.copy(hp).setY(hp.y + 0.25).project(camera); }
       else if (onVac) c.vac.getWorldPosition(game.hintPos).setY(game.hintPos.y + 0.6).project(camera);
       else if (shardHit) { shardHit.getWorldPosition(game.hintPos); game.hintPos.setY(game.hintPos.y + 0.12).project(camera); } else game.hintPos.copy(c.vase.mesh.position).setY(c.vase.mesh.position.y + 0.3).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
@@ -762,16 +776,23 @@ export default function House() {
     if (game.interact || forced) {
       game.interact = false;
       if (forced) {
+      } else if (onBone && free) {
+        const lr = legoRef.current, po = pocketRef.current;
+        lr.ready = false;
+        game.bone = true;
+        if (po.o) endPocket(po.o);
+        po.o = lr.bone;
+        po.p0.copy(lr.bone!.position);
+        game.pocket = performance.now();
+        gl.shadowMap.needsUpdate = true;
       } else if (onLego && free) {
         const lr = legoRef.current;
         camera.getWorldDirection(dropV).setY(0).normalize();
-        lr.yaw = Math.PI / 2;
+        lr.yaw = Math.PI / 2 + 0.4;
         lr.o.set(LEGO.x + 0.5, 0.06, LEGO.z - 0.22);
         lr.slot = LSLOTS.map(() => -1);
         lr.at = LSLOTS.map(() => -1);
         lr.ghosts.forEach((g, k) => { slotPos(k, g.position).setY(lr.o.y + 0.0115 * LS); g.rotation.y = lr.yaw + LSLOTS[k][2]; });
-        tmpV.set(LEGO.x + 0.42, 0.06, LEGO.z - 0.1);
-        lr.q.setFromEuler(new THREE.Euler(Math.atan2(tmpV.y - camera.position.y, Math.hypot(tmpV.x - camera.position.x, tmpV.z - camera.position.z)), Math.atan2(camera.position.x - tmpV.x, camera.position.z - tmpV.z), 0, "YXZ"));
         lr.on = true;
         lr.done = false;
         game.mini = "lego";
@@ -784,6 +805,7 @@ export default function House() {
         fedRef.current = true;
         c.vase.shards.forEach((s) => { if (s.userData.kennel) s.visible = true; });
         const lr = legoRef.current;
+        lr.bricks.forEach((b) => scene.attach(b));
         lr.o.copy(c.kennel.root.localToWorld(tmpV.set(-0.12, 0, -0.62)));
         lr.o.y = floorAt(lr.o.x, lr.o.z, 1);
         c.kennel.root.localToWorld(tmpV2.set(1, 0, -0.62)).sub(c.kennel.root.localToWorld(tmpV.set(0, 0, -0.62)));

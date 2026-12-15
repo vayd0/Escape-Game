@@ -273,8 +273,8 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const two = hs.current;
     const carry = game.carry && !door && !game.holding;
     const pk = carry ? 9 : (performance.now() - game.pocket) / 420;
-    const up = door || carry || game.holding || game.grab || t < holdUntil.current || pk < 1 || performance.now() - game.poke < 700;
-    if (!up && pk < 1.5) raise.current = 0;
+    const up = door || carry || game.holding || (pk < 1.6 ? pk < 1 : game.grab || t < holdUntil.current || performance.now() - game.poke < 700);
+    if (!up && pk < 1.6) raise.current = 0;
     raise.current += ((up ? 1 : 0) - raise.current) * (1 - Math.exp(-dt * (up ? 10 : 4)));
     const r = raise.current;
     if (mesh.current) mesh.current.visible = r > 0.01;
@@ -283,7 +283,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const PP = game.press ? PRESS : game.ball ? BP : PINCH;
     const hpose = game.press ? POSES.press : game.ball ? POSES.ball : POSES.pinch;
     lerpPose(cur[1], game.holding ? hpose : POSES.rest, k);
-    lerpPose(cur[0], door && (dp < 0.15 || dp > game.rel) ? POSES.open : game.holding ? hpose : carry ? (POSES[game.carryKind] ?? POSES.pinch) : door ? POSES.hold : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
+    lerpPose(cur[0], door && (dp < 0.15 || dp > game.rel) ? POSES.open : game.holding ? hpose : carry ? (POSES[game.carryKind] ?? POSES.pinch) : door ? POSES.hold : pk < 1 && pk > 0.2 ? POSES.pinch : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
     const S = THREE.MathUtils.smoothstep;
     const rel = game.rel;
     const reach = door ? S(dp, 0, 0.14) * (1 - S(dp, rel, rel + 0.13)) : 0;
@@ -317,8 +317,9 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
       hy += (e.y - hy) * w; hpi += (e.x - hpi) * w; hro += (e.z - hro) * w;
       hp[0] += (tgtP.x - hp[0]) * w; hp[1] += (tgtP.y - hp[1]) * w; hp[2] += (tgtP.z - hp[2]) * w;
     }
-    if (pk < 1) { const d = S(pk, 0.3, 1); hp[0] += d * 1.2; hp[1] -= d * 4.5; hp[2] += d * 1.5; hpi -= d * 0.6; }
+    if (pk < 1) { const d = S(pk, 0.3, 0.9); hp[0] += d * 1.5; hp[1] -= d * 7; hp[2] += d * 1.5; hpi -= d * 0.6; }
     place(W, 0, hp, hy, hpi, hro, false);
+    game.handW.fromArray(W).invert();
     const lx = W[0] * SHOULDER[0] + W[4] * SHOULDER[1] + W[8] * SHOULDER[2] + W[12];
     const ly = W[1] * SHOULDER[0] + W[5] * SHOULDER[1] + W[9] * SHOULDER[2] + W[13];
     const lz = W[2] * SHOULDER[0] + W[6] * SHOULDER[1] + W[10] * SHOULDER[2] + W[14];

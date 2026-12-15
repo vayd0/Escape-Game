@@ -20,6 +20,7 @@ export const game = {
   interact: false,
   poke: 0,
   pocket: -1e9,
+  handW: new Matrix4(),
   feet: new Vector3(),
   locked: false,
   dark: 0,

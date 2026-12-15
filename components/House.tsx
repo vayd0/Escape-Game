@@ -260,6 +260,14 @@ export default function House() {
     mice: [] as { g: THREE.Group; home: THREE.Vector3; homeR: number; path: { p: THREE.Vector3; sh?: THREE.Mesh }[]; i: number; n: number; done: boolean }[],
   });
   const vacRef = useRef({ held: false, run: 0, ph: 0, ash: 1 });
+  const pocketRef = useRef({ o: null as THREE.Object3D | null, p0: new THREE.Vector3() });
+  const endPocket = (o: THREE.Object3D) => {
+    o.visible = false;
+    o.userData.pk = false;
+    o.traverse((n) => { if (n.userData.shineMat) (n as THREE.Mesh).material = n.userData.shineMat; });
+    if (!o.userData.keyId) o.position.y = -10;
+    pocketRef.current.o = null;
+  };
   const vaseSim = useRef({ state: 0, t: 0, spin: 0, dir: new THREE.Vector3(), axis: new THREE.Vector3(), vel: new THREE.Vector3(), lab: null as null | { v: THREE.Vector3; w: THREE.Vector3; q: THREE.Quaternion; rest: number }, mound: null as null | THREE.Mesh, ash: null as null | { grains: { pts: THREE.Points; vel: Float32Array }; dust: { pts: THREE.Points; vel: Float32Array }; pile: THREE.Mesh; t: number; y: number } });
   const tools = useRef({ ray: new THREE.Raycaster(), dir: new THREE.Vector3(), doorMeshes: [] as THREE.Object3D[], hitMeshes: [] as THREE.Object3D[] });
 
@@ -401,6 +409,7 @@ export default function House() {
     c.vase.shards.forEach((sh) => shine(sh, shineShards));
     c.keys.forEach((q) => shine(q.g, shineOn));
     c.keys.forEach((q) => fpOf(q.g));
+    c.vase.shards.forEach(fpOf);
     fpOf(c.vac.userData.grip);
     const cb = cineRef.current.ball;
     fpOf(cb);
@@ -473,13 +482,23 @@ export default function House() {
     const onStool = !!hit?.object.userData.stool;
     const vs = vaseSim.current;
     const onVase = !!hit?.object.userData.vase && !vs.state;
+    const po = pocketRef.current;
+    if (po.o) {
+      const pk = (performance.now() - game.pocket) / 420;
+      if (pk >= 1) endPocket(po.o);
+      else {
+        camera.updateMatrixWorld();
+        camera.localToWorld(tmpV.copy(FIST).applyMatrix4(game.handW).multiplyScalar(0.1));
+        po.o.position.lerpVectors(po.p0, tmpV, THREE.MathUtils.smoothstep(pk, 0, 0.3));
+      }
+    }
     const vr = vacRef.current;
     const onVac = !!hit?.object.userData.vac && !vr.held;
     let shardHit = null as THREE.Object3D | null;
     if (vs.state >= 2 && cineRef.current.done) {
       let best = REACH;
       for (const sh of c.vase.shards) {
-        if (!sh.visible || !sh.userData.rest || (sh.userData.ash && vacRef.current.ash > 0.2)) continue;
+        if (!sh.visible || !sh.userData.rest || sh.userData.pk || (sh.userData.ash && vacRef.current.ash > 0.2)) continue;
         const wp = sh.getWorldPosition(sh.userData.wp ??= new THREE.Vector3());
         const r = Math.max(sh.geometry.boundingSphere!.radius, 0.04);
         const d = camera.position.distanceTo(wp);
@@ -724,8 +743,8 @@ export default function House() {
         st.meshes.forEach((o) => { o.userData.held = false; o.castShadow = true; });
         gl.shadowMap.needsUpdate = true;
       } else if (shardHit && free) {
-        shardHit.visible = false;
         if (shardHit.userData.keyId && game.keys.length >= 3) {
+          shardHit.visible = false;
           const di = game.hand >= 0 ? game.hand : 0;
           const dg = c.keys.find((q) => q.id === game.keys[di])!.g;
           scene.attach(dg);
@@ -740,9 +759,17 @@ export default function House() {
           dg.visible = true;
           game.keys[di] = shardHit.userData.keyId;
           game.hand = di;
-        } else if (shardHit.userData.keyId) game.keys.push(shardHit.userData.keyId);
-        else { shardHit.position.y = -10; game.shards++; }
-        game.pocket = performance.now();
+        } else {
+          if (shardHit.userData.keyId) game.keys.push(shardHit.userData.keyId); else game.shards++;
+          const po = pocketRef.current;
+          if (po.o) endPocket(po.o);
+          scene.attach(shardHit);
+          po.o = shardHit;
+          po.p0.copy(shardHit.position);
+          shardHit.userData.pk = true;
+          shardHit.traverse((o) => { if (o.userData.fpMat) (o as THREE.Mesh).material = o.userData.fpMat; });
+          game.pocket = performance.now();
+        }
         gl.shadowMap.needsUpdate = true;
       } else if (onVase && free) {
         const m = c.vase.mesh;

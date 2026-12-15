@@ -156,9 +156,9 @@ const dotTex = () => {
 const sofaMid = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
-const heldQ = new THREE.Quaternion();
+const heldQ = new THREE.Quaternion(), gripW = new THREE.Vector3(), FWD = new THREE.Vector3(0, 0, -1), HOLE = new THREE.Vector3(0, 0.019, -0.0375);
 const dropV = new THREE.Vector3(), vacG = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
-const FIST = new THREE.Vector3(0, -0.25, -0.88), gripX = new THREE.Vector3(), gripZ = new THREE.Vector3();
+const FIST = new THREE.Vector3(0, -0.26, -0.57), gripX = new THREE.Vector3(), gripZ = new THREE.Vector3();
 const gripHand = (out: THREE.Matrix4, thumb: THREE.Vector3, back: THREE.Vector3, at: THREE.Vector3) => {
   thumb.normalize();
   back.addScaledVector(thumb, -back.dot(thumb)).normalize();
@@ -340,6 +340,20 @@ export default function House() {
     warm.receiveShadow = true;
     scene.add(warm);
     added.push(warm);
+    const fpOf = (o: THREE.Object3D) => o.traverse((n) => {
+      const m = n as THREE.Mesh;
+      if (!m.isMesh) return;
+      const f = ((m.userData.baseMat ?? m.material) as THREE.Material).clone();
+      f.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\ngl_Position.z = 0.01 * gl_Position.z - 0.99 * gl_Position.w;"); };
+      f.customProgramCacheKey = () => "fp";
+      m.userData.fpMat = f;
+      m.userData.ownMat ??= m.material;
+      const w = new THREE.Mesh(warm.geometry, f);
+      w.position.set(0, -50, 0);
+      w.frustumCulled = false;
+      scene.add(w);
+      added.push(w);
+    });
     [[0x5a5652, 0.01, 1], [0xa29c94, 0.05, 0.5]].forEach(([col, size, op]) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, -50, 0]), 3));
@@ -386,7 +400,10 @@ export default function House() {
     });
     c.vase.shards.forEach((sh) => shine(sh, shineShards));
     c.keys.forEach((q) => shine(q.g, shineOn));
+    c.keys.forEach((q) => fpOf(q.g));
+    fpOf(c.vac.userData.grip);
     const cb = cineRef.current.ball;
+    fpOf(cb);
     cb.position.set(0, -50, 0);
     cb.castShadow = true;
     scene.add(cb);
@@ -542,22 +559,21 @@ export default function House() {
       camera.updateMatrixWorld();
       const vg = [0.13, -0.18, -0.4];
       vacG.set(vg[0], vg[1], vg[2] - Math.sin(vr.ph) * 0.13 * vr.run);
-      camera.localToWorld(tmpV.copy(vacG));
+      camera.localToWorld(gripW.copy(vacG));
       camera.getWorldDirection(dropV).setY(0).normalize();
-      const fy = floorAt(tmpV.x, tmpV.z, camera.position.y - 0.2);
-      const dy = tmpV.y - fy - 0.11, hz = Math.sqrt(Math.max(0.79 * 0.79 - dy * dy, 0.01));
-      c.vac.position.set(tmpV.x + dropV.x * hz, 0, tmpV.z + dropV.z * hz);
+      const sa = THREE.MathUtils.clamp((gripW.y - floorAt(gripW.x, gripW.z, camera.position.y - 0.2) - 0.11) / 0.79, 0.2, 0.98);
+      tmpV2.copy(dropV).multiplyScalar(Math.sqrt(1 - sa * sa)).setY(-sa);
+      c.vac.position.copy(gripW).addScaledVector(tmpV2, 0.79);
       c.vac.position.y = floorAt(c.vac.position.x, c.vac.position.z, camera.position.y - 0.2);
       c.vac.rotation.set(0, Math.atan2(-dropV.x, -dropV.z), 0);
       c.vac.updateMatrixWorld();
       const stk = c.vac.userData.stick as THREE.Object3D;
-      stk.quaternion.setFromUnitVectors(UP, c.vac.worldToLocal(tmpV2.copy(tmpV)).sub(stk.position).normalize());
+      stk.quaternion.setFromUnitVectors(UP, c.vac.worldToLocal(tmpV.copy(gripW)).sub(stk.position).normalize());
       stk.updateMatrixWorld(true);
-      stk.localToWorld(tmpV.set(0, 0.79, 0));
-      const gc = camera.worldToLocal(tmpV);
-      stk.localToWorld(tmpV2.set(0, 0, 0));
-      camera.worldToLocal(tmpV2);
-      gripHand(game.handLocal, hBx.copy(tmpV2).sub(gc).normalize(), hBy.set(0.5, 1, 0), gc);
+      heldQ.setFromUnitVectors(FWD, tmpV2.transformDirection(camera.matrixWorldInverse));
+      hBx.set(0, Math.sin(1.2), -Math.cos(1.2)).applyQuaternion(heldQ);
+      hBy.set(Math.cos(-0.8), Math.sin(-0.8), 0).applyQuaternion(heldQ);
+      gripHand(game.handLocal, hBx, hBy, vacG.sub(tmpV.copy(HOLE).applyQuaternion(heldQ)));
       c.vac.position.y += Math.sin(vr.ph * 2) * 0.002 * vr.run;
       const m = vs.mound, ash = vs.ash;
       if (m && ash && vr.run > 0.3 && m.visible) {
@@ -576,7 +592,7 @@ export default function House() {
     }
     if (held) {
       if (held.parent !== scene) scene.attach(held);
-      if (!held.userData.inHand) held.traverse((o) => { if (o.userData.baseMat) (o as THREE.Mesh).material = o.userData.baseMat; });
+      if (!held.userData.inHand) held.traverse((o) => { if (o.userData.fpMat) (o as THREE.Mesh).material = o.userData.fpMat; });
       held.userData.inHand = true;
       held.visible = true;
       const torch = heldId === "torch";
@@ -584,7 +600,7 @@ export default function House() {
       const hg = torch ? [1.2, -0.8, 0.17, -0.17, -0.42] : [1.2, 0, 0.17, -0.17, -0.42];
       vacG.set(hg[2], hg[3], hg[4]);
       gripHand(game.handLocal, hBx.set(0, Math.sin(hg[0]), -Math.cos(hg[0])), hBy.set(Math.cos(hg[1]), Math.sin(hg[1]), 0), vacG);
-      if (torch) heldIt.makeRotationX(-Math.PI / 2).setPosition(vacG.x + 0.01, vacG.y + 0.03, vacG.z - 0.01);
+      if (torch) heldIt.makeRotationX(-Math.PI / 2).setPosition(vacG.x + HOLE.x, vacG.y + HOLE.y, vacG.z + HOLE.z);
       else {
         heldIt.makeRotationFromQuaternion(heldQ.setFromUnitVectors(DOWN, hBx.set(0.25, Math.sin(hg[0]), -Math.cos(hg[0])).normalize())).multiply(heldS.makeRotationY(Math.PI / 2));
         heldIt.setPosition(vacG.x + hBx.x * 0.02, vacG.y + hBx.y * 0.02, vacG.z + hBx.z * 0.02);
@@ -631,9 +647,11 @@ export default function House() {
       if (forced) {
       } else if (onVac && free) {
         vr.held = true;
+        (c.vac.userData.grip as THREE.Mesh).material = c.vac.userData.grip.userData.fpMat;
         game.hand = -1;
       } else if (vacDrop && free && !sofaHit && !peekHit) {
         vr.held = false;
+        (c.vac.userData.grip as THREE.Mesh).material = c.vac.userData.grip.userData.ownMat;
         vr.run = 0;
         (c.vac.userData.stick as THREE.Object3D).quaternion.identity();
         game.carry = false;
@@ -963,10 +981,12 @@ export default function House() {
         game.holding = true;
         game.press = false;
         game.ball = true;
-        game.handle.copy(b.position).addScaledVector(cn.right, 0.115);
-        game.gripL.copy(b.position).addScaledVector(cn.right, -0.115);
+        b.material = b.userData.fpMat;
+        game.handle.copy(b.position).addScaledVector(cn.right, 0.125).addScaledVector(cn.fwd, -0.05);
+        game.gripL.copy(b.position).addScaledVector(cn.right, -0.125).addScaledVector(cn.fwd, -0.05);
       } else if (cn.held) {
         cn.held = false;
+        b.material = b.userData.ownMat;
         game.holding = false;
         game.ball = false;
         cn.bv.copy(cn.fwd).multiplyScalar(0.5).setY(-0.3);

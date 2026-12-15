@@ -14,7 +14,7 @@ const VS = `in vec3 position; out vec2 vUv; void main(){ vUv = position.xy * 0.5
 
 const FS = `precision highp float;
 in vec2 vUv; out vec4 oCol;
-uniform vec2 uRes; uniform float uFov;
+uniform vec2 uRes; uniform float uFov; uniform vec2 uNF;
 uniform mat4 uW2L[2]; uniform vec4 uBound; uniform vec4 uArm; uniform int uO;
 uniform vec4 uA[48]; uniform vec4 uB[48];
 uniform vec3 uSkin; uniform vec3 uSleeve; uniform vec3 uNail;
@@ -92,7 +92,7 @@ void main(){
  float rim = 1.0 - max(dot(n, v), 0.0);
  col += alb * pow(rim, 3.0) * 0.15;
  oCol = vec4(col, 1.0);
- gl_FragDepth = 0.0;
+ float ze = pos.z * 0.1; gl_FragDepth = 0.01 * (0.5 + 0.5 * ((uNF.y + uNF.x) / (uNF.y - uNF.x) + 2.0 * uNF.y * uNF.x / ((uNF.y - uNF.x) * ze)));
 }`;
 
 const FING = [
@@ -236,11 +236,12 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
       fragmentShader: FS,
       depthTest: true,
       depthWrite: true,
-      depthFunc: THREE.AlwaysDepth,
+      depthFunc: THREE.LessEqualDepth,
       transparent: true,
       uniforms: {
         uRes: { value: new THREE.Vector2(1, 1) },
         uFov: { value: 1.0 },
+        uNF: { value: new THREE.Vector2(0.03, 60) },
         uW2L: { value: W },
         uArm: { value: new THREE.Vector4(0, 0, 1, 3) },
         uO: { value: 0 },
@@ -341,6 +342,8 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     }
     material.uniforms.uRes.value.set(size.width, size.height);
     material.uniforms.uFov.value = material2.uniforms.uFov.value = THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov);
+    material.uniforms.uNF.value.set((camera as THREE.PerspectiveCamera).near, (camera as THREE.PerspectiveCamera).far);
+    material2.uniforms.uNF.value.copy(material.uniforms.uNF.value);
   });
 
   return (

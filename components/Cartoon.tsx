@@ -70,8 +70,9 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 
   float grain = vnoise(fc * 0.9) * 0.6 + vnoise(fc * 0.18 + 3.0) * 0.4;
   float lq = (floor(l * 4.0) + smoothstep(0.3, 0.7, fract(l * 4.0))) / 4.0;
-  vec3 base = c * pow((lq + 0.05) / (l + 0.05), 2.2);
-  base = max(mix(vec3(lum(base)), base, 1.1), 0.0);
+  vec3 base = c * mix(1.0, pow((lq + 0.05) / (l + 0.05), 2.2), 0.7);
+  base = max(mix(vec3(lum(base)), base, 1.04), 0.0);
+  base = mix(base, vec3(0.93, 0.9, 0.86), 0.05) + 0.01;
   base = mix(base, base * uPaper, 0.5) * (0.97 + grain * 0.05);
   vec3 hue = c / max(max(c.r, max(c.g, c.b)), 0.04);
   vec3 shadeCol = base * 0.45 + hue * 0.05;

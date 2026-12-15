@@ -14,8 +14,8 @@ const COLORS: Record<string, [string, string]> = {
   ve: ["#42944A", "#25632B"],
 };
 const WORDS: { id: string; size: number; letters: [string, string, number, number][] }[] = [
-  { id: "play", size: 0.07, letters: [["J", "or", -4.2, 1], ["O", "bl", -2.1, 1], ["U", "ja", 2, -5], ["E", "ma", -7.8, 4], ["R", "ro", -3.9, -3]] },
-  { id: "settings", size: 0.07, letters: [["P", "ro", 3.5, 5], ["A", "ve", 3.4, 5], ["R", "or", -1.7, 4], ["A", "bl", -0.9, 5], ["M", "ja", 6.1, -5], ["È", "ma", -5.8, -3], ["T", "ro", 7.4, -1], ["R", "ve", 2, -2], ["E", "or", 0.1, -1], ["S", "bl", -2.4, 1]] },
+  { id: "play", size: 0.09, letters: [["J", "or", -4.2, 1], ["O", "bl", -2.1, 1], ["U", "ja", 2, -5], ["E", "ma", -7.8, 4], ["R", "ro", -3.9, -3]] },
+  { id: "settings", size: 0.09, letters: [["P", "ro", 3.5, 5], ["A", "ve", 3.4, 5], ["R", "or", -1.7, 4], ["A", "bl", -0.9, 5], ["M", "ja", 6.1, -5], ["È", "ma", -5.8, -3], ["T", "ro", 7.4, -1], ["R", "ve", 2, -2], ["E", "or", 0.1, -1], ["S", "bl", -2.4, 1]] },
 ];
 const LAYERS = 9;
 const DEPTH = 0.008;
@@ -94,6 +94,8 @@ export default function Menu() {
   const hover = useRef<string | null>(null);
   const view = useRef<{ pos: THREE.Vector3; quat: THREE.Quaternion } | null>(null);
   const blend = useRef(1);
+  const cur = useRef<{ pos: THREE.Vector3; quat: THREE.Quaternion } | null>(null);
+  const focus = useRef({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), wp: new THREE.Vector3(), m: new THREE.Matrix4() });
   const saved = useRef(new THREE.Quaternion());
   const built = useRef(false);
   const tmp = useRef({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), ray: new THREE.Raycaster(), ndc: new THREE.Vector2(-9, -9) });
@@ -141,8 +143,8 @@ export default function Menu() {
       if (!cache.has(k)) cache.set(k, glyph(ch, col, fam, rim));
       return cache.get(k)!;
     };
-    const tops = [lb.max.y - 0.46, lb.max.y - 0.57];
-    const offs = [-0.085, -0.01];
+    const tops = [lb.max.y - 0.39, lb.max.y - 0.53];
+    const offs = [-0.11, -0.01];
     const tilt = [0.02, -0.015];
     WORDS.forEach((w, wi) => {
       const group = new THREE.Group();
@@ -167,7 +169,7 @@ export default function Menu() {
     });
     const st = await stickerTextures();
     const logo = magnet(st.top, st.side, 0.2, new THREE.Color("#d9d4ca"));
-    logo.position.set(cx + 0.14, lb.max.y - 0.41, fz - 0.002);
+    logo.position.set(cx + 0.13, lb.max.y - 0.34, fz - 0.002);
     logo.rotation.set(0, Math.PI, 0.05);
     f.low.attach(logo);
     saved.current.copy(camera.quaternion);
@@ -183,8 +185,22 @@ export default function Menu() {
       built.current = true;
       build();
     }
-    const v = view.current;
-    if (!v) return;
+    const v0 = view.current;
+    if (!v0) return;
+    if (!cur.current) cur.current = { pos: v0.pos.clone(), quat: v0.quat.clone() };
+    const fo = focus.current, hw = words.current.find((w) => w.id === hover.current);
+    if (hw) {
+      hw.group.getWorldPosition(fo.wp);
+      fo.pos.copy(v0.pos).lerp(fo.wp, 0.1);
+      fo.quat.setFromRotationMatrix(fo.m.lookAt(fo.pos, fo.wp, THREE.Object3D.DEFAULT_UP)).slerp(v0.quat, 0.7);
+    } else {
+      fo.pos.copy(v0.pos);
+      fo.quat.copy(v0.quat);
+    }
+    const kf = 1 - Math.exp(-dt * 2.5);
+    cur.current.pos.lerp(fo.pos, kf);
+    cur.current.quat.slerp(fo.quat, kf);
+    const v = cur.current;
     const target = game.locked ? 0 : 1;
     blend.current += (target - blend.current) * (1 - Math.exp(-dt * (target ? 3 : 4)));
     const b = blend.current, e = b * b * (3 - 2 * b);

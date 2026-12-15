@@ -52,38 +52,31 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float lap = abs(zl + zr + zd + zu - 4.0 * z0);
   float edgeD = smoothstep(0.03, 0.08, dz / max(z0, 0.2)) + smoothstep(0.015, 0.05, lap / max(z0, 0.2)) * 0.7;
   float ll = lum(samp(uvB - vec2(o.x, 0.0))), lr = lum(samp(uvB + vec2(o.x, 0.0))), ld = lum(samp(uvB - vec2(0.0, o.y))), lu = lum(samp(uvB + vec2(0.0, o.y)));
-  float edgeC = smoothstep(0.05, 0.12, max(abs(lr - ll), abs(lu - ld)));
+  float edgeC = smoothstep(0.08, 0.18, max(abs(lr - ll), abs(lu - ld)));
   float far = smoothstep(9.0, 22.0, z0);
   float ink = clamp(max(edgeD, edgeC * 0.55), 0.0, 1.0) * (1.0 - far * 0.7);
   ink *= 0.72 + 0.28 * vnoise(gl_FragCoord.xy * 0.35 / px + st * 13.0);
 
-  float q = l * 4.0;
-  float lq = (floor(q) + smoothstep(0.35, 0.65, fract(q))) / 4.0;
-  c *= mix(1.0, pow((lq + 0.04) / (l + 0.04), 2.2), 0.5);
-  c = max(mix(vec3(lum(c)), c, 1.18), 0.0);
-  c = mix(c * vec3(0.92, 0.82, 0.78) + vec3(0.025, 0.012, 0.0), c, smoothstep(0.05, 0.55, l));
-
   vec2 fc = gl_FragCoord.xy / px;
   float wob = (vnoise(fc * 0.012 + st * 0.7) - 0.5) * 0.45 + (vnoise(fc * 0.06) - 0.5) * 0.12;
-  float h1 = abs(fract((fc.x + fc.y) / 16.0 + wob) - 0.5);
-  float h2 = abs(fract((fc.x - fc.y) / 14.0 + wob * 0.8 + 0.3) - 0.5);
-  float dark = smoothstep(0.34, 0.16, l);
-  float darker = smoothstep(0.17, 0.06, l);
-  float w1 = mix(0.1, 0.26, dark);
-  float hatch = smoothstep(w1, w1 - 0.07, h1) * dark;
-  hatch = max(hatch, smoothstep(0.14, 0.07, h2) * darker);
-  hatch *= 0.75 + 0.25 * vnoise(fc * 0.12 + st);
-  vec3 hatchCol = mix(c * vec3(0.55, 0.5, 0.58), uInk, 0.25);
-  c = mix(c, hatchCol, hatch * 0.7);
+  float h1 = abs(fract((fc.x + fc.y) / 11.0 + wob) - 0.5);
+  float h2 = abs(fract((fc.x - fc.y) / 10.0 + wob * 0.8 + 0.3) - 0.5);
+  float h3 = abs(fract(fc.y / 7.0 + wob * 0.6 + 0.6) - 0.5);
+  float s1 = smoothstep(0.46, 0.3, l), s2 = smoothstep(0.3, 0.17, l), s3 = smoothstep(0.17, 0.06, l);
+  float hatch = smoothstep(mix(0.02, 0.16, s1), mix(0.0, 0.09, s1), h1) * step(0.001, s1);
+  hatch = max(hatch, smoothstep(mix(0.02, 0.14, s2), mix(0.0, 0.07, s2), h2) * step(0.001, s2));
+  hatch = max(hatch, smoothstep(mix(0.02, 0.15, s3), mix(0.0, 0.08, s3), h3) * step(0.001, s3));
+  hatch *= 0.7 + 0.3 * vnoise(fc * 0.12 + st);
 
   float grain = vnoise(fc * 0.9) * 0.6 + vnoise(fc * 0.18 + 3.0) * 0.4;
-  c *= 0.95 + grain * 0.08;
-  c = mix(c, c * uPaper, 0.35);
-
+  vec3 paper = uPaper * (0.96 + grain * 0.05);
+  vec3 tint = c / max(max(c.r, max(c.g, c.b)), 0.05);
+  paper = mix(paper, paper * mix(vec3(1.0), tint, 0.5), 0.22);
+  c = mix(paper, uInk, hatch * 0.45);
   c = mix(c, uInk, ink);
 
   vec2 dv = uv - 0.5;
-  c *= 1.0 - dot(dv, dv) * 0.45;
+  c *= 1.0 - dot(dv, dv) * 0.2;
   c *= 1.0 - uDark * 0.6;
   outputColor = vec4(c, inputColor.a);
 }
@@ -97,7 +90,7 @@ class SketchEffect extends Effect {
       uniforms: new Map<string, Uniform>([
         ["uDark", new Uniform(0)],
         ["uInk", new Uniform(new Vector3(0.027, 0.022, 0.22))],
-        ["uPaper", new Uniform(new Vector3(1.04, 1.0, 0.92))],
+        ["uPaper", new Uniform(new Vector3(1.0, 0.98, 0.95))],
       ]),
     });
   }

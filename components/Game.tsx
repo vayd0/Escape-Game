@@ -10,6 +10,7 @@ import Hands from "./Hands";
 import Furniture from "./Furniture";
 import Outside from "./Outside";
 import Cartoon from "./Cartoon";
+import LegoGame from "./LegoGame";
 import Menu from "./Menu";
 import { CHILD, game } from "@/lib/game";
 import { binds, keyIcon, keyLabel } from "@/lib/keys";
@@ -193,6 +194,7 @@ export default function Game() {
       </Canvas>
       <Hint />
       <Shards />
+      <LegoGame />
       <TorchHint />
       <svg className="inv" viewBox="0 0 1401 438" aria-hidden>
         <path d="M0 324.534V100.638C0 61.3707 30.2873 28.7511 69.4464 25.8435L330.505 6.4595C376.282 3.06052 414.344 41.2113 410.84 86.9798L389.984 359.347C386.723 401.941 348.596 433.213 306.187 428.077L65.9838 398.99C28.3247 394.43 0 362.468 0 324.534Z" />

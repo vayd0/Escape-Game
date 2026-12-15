@@ -45,6 +45,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       near: [] as THREE.Object3D[],
       dyn: [] as THREE.Box3[],
       peekLook: 0,
+      peekSide: 0,
     };
   }, []);
 
@@ -142,6 +143,8 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       const mdy = Math.atan2(Math.sin(s.euler.y - s.lastYaw), Math.cos(s.euler.y - s.lastYaw));
       s.peekLook = game.peek && t > 0.5 ? THREE.MathUtils.clamp(s.peekLook + mdy, -0.7, 0.7) : s.peekLook * (1 - k);
       const ty = yaw + s.peekLook;
+      s.peekSide = game.peek && t > 1.2 ? THREE.MathUtils.clamp(s.peekSide + ix * dt * 0.5, -0.35, 0.35) : game.peek ? s.peekSide : s.peekSide * (1 - k);
+      const rx = Math.cos(yaw) * s.peekSide, rz = -Math.sin(yaw) * s.peekSide;
       s.euler.y = s.lastYaw + Math.atan2(Math.sin(ty - s.lastYaw), Math.cos(ty - s.lastYaw)) * k;
       if (game.peek && t < 0.5) {
         const a = ez(t / 0.5);
@@ -150,6 +153,8 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       } else if (game.peek) {
         const b = ez((t - 0.5) / 0.75);
         s.feet.copy(game.peekPos);
+        s.feet.x += rx;
+        s.feet.z += rz;
         s.euler.x = -0.6 + 0.66 * b;
         s.euler.z = 0.38 * b + Math.sin(t * 1.3) * 0.015 * b;
         eyeOff = -0.36 - 0.34 * b;
@@ -157,6 +162,8 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       } else {
         const d = ez(peekT);
         s.feet.copy(game.peekPos);
+        s.feet.x += rx;
+        s.feet.z += rz;
         s.euler.x = 0.06 - 0.36 * d;
         s.euler.z = 0.38 * (1 - d);
         eyeOff = -0.7 + 0.34 * d - Math.sin(d * Math.PI) * 0.04;
@@ -260,7 +267,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       game.crouch = s.ray.intersectObjects(s.near, false).length > 0;
     } else game.crouch = want;
     game.tip = !game.crouch && s.pressed.has(binds.tip);
-    const speed = game.locked && len > 0 && !busy ? (game.crouch ? CHILD.walk * 0.5 : game.tip ? CHILD.walk * 0.6 : s.run ? CHILD.run : CHILD.walk) : 0;
+    const speed = game.locked && !game.cine && len > 0 && !busy ? (game.crouch ? CHILD.walk * 0.5 : game.tip ? CHILD.walk * 0.6 : s.run ? CHILD.run : CHILD.walk) : 0;
     if (len > 0) { wx /= len; wz /= len; }
     let spd = speed;
     const ph = (performance.now() - game.busyStart) / game.busyDur;

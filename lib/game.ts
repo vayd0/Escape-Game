@@ -46,6 +46,8 @@ export const game = {
   sitDir: new Vector3(-1, 0, 0),
   fridge: null as null | { low: Object3D; high: Object3D },
   shards: 0,
+  cine: false,
+  fade: 0,
   lock: () => {},
   started: false,
   settings: false,

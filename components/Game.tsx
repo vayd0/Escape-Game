@@ -59,17 +59,24 @@ function Hint() {
 
 function Shards() {
   const el = useRef<HTMLDivElement>(null);
+  const fade = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let id = 0;
     const tick = () => {
-      el.current!.textContent = `${game.shards}/12`;
-      el.current!.style.opacity = game.started && game.menu < 0.5 ? "1" : "0";
+      el.current!.textContent = `${game.shards}/15`;
+      fade.current!.style.opacity = `${game.fade}`;
+      el.current!.style.opacity = game.started && !game.cine && game.menu < 0.5 ? "1" : "0";
       id = requestAnimationFrame(tick);
     };
     tick();
     return () => cancelAnimationFrame(id);
   }, []);
-  return <div ref={el} className="shards" />;
+  return (
+    <>
+      <div ref={fade} className="fade" />
+      <div ref={el} className="shards" />
+    </>
+  );
 }
 
 export default function Game() {

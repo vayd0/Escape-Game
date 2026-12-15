@@ -729,7 +729,7 @@ export default function House() {
       tiny.userData.bowl = true;
       tiny.userData.tb = T;
       tiny.userData.to = bw;
-      const sofa = c.vase.shards.filter((o) => o !== tiny).reduce((a, b) => (vol(b) < vol(a) ? b : a));
+      const sofa = c.vase.shards.filter((o) => o !== tiny).reduce((a, b) => (vol(b) > vol(a) ? b : a));
       const sf = new THREE.Vector3(planX(566), 0.08, planZ(352)), Ts = 0.9;
       sofa.userData.v = new THREE.Vector3((sf.x - sofa.position.x) / Ts, (sf.y - sofa.position.y + 4.9 * Ts * Ts) / Ts, (sf.z - sofa.position.z) / Ts);
       sofa.userData.tb = Ts;

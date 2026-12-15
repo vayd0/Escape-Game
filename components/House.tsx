@@ -740,6 +740,7 @@ export default function House() {
       vacG.set(hg[2], hg[3], hg[4]);
       gripHand(game.handLocal, hBx.set(0, Math.sin(hg[0]), -Math.cos(hg[0])), hBy.set(Math.cos(hg[1]), Math.sin(hg[1]), 0), vacG);
       if (torch) heldIt.makeRotationX(-Math.PI / 2).setPosition(vacG.x + HOLE.x, vacG.y + HOLE.y, vacG.z + HOLE.z);
+      else if (heldId === "rod") { heldIt.makeRotationX(-1.05); hBy.set(0, -0.39 * 0.7, 0).applyMatrix4(heldIt); heldIt.setPosition(vacG.x + HOLE.x - hBy.x, vacG.y + HOLE.y - hBy.y, vacG.z + HOLE.z - hBy.z); }
       else if (heldId === "bone") heldIt.makeRotationFromQuaternion(heldQ.setFromUnitVectors(hBy.set(1, 0, 0), hBx.set(-0.45, 0.2, -1).normalize())).setPosition(vacG.x + HOLE.x, vacG.y + HOLE.y - 0.006, vacG.z + HOLE.z);
       else {
         heldIt.makeRotationFromQuaternion(heldQ.setFromUnitVectors(DOWN, hBx.set(-0.5, 0.1, -1).normalize())).multiply(heldS.makeRotationY(Math.PI / 2));

@@ -39,6 +39,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       down: new THREE.Vector3(0, -1, 0),
       euler: new THREE.Euler(0, 0, 0, "YXZ"),
       near: [] as THREE.Object3D[],
+      dyn: [] as THREE.Box3[],
       peekLook: 0,
     };
   }, []);
@@ -101,6 +102,13 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       s.ray.set(s.tmp.set(s.feet.x, s.feet.y + h, s.feet.z), s.dir);
       if (s.ray.intersectObjects(s.near, false).length) return true;
     }
+    const fx = s.feet.x + (axis === "x" ? step : 0), fz = s.feet.z + (axis === "z" ? step : 0);
+    for (const b of s.dyn) {
+      if (b.min.y > s.feet.y + CHILD.height || b.max.y < s.feet.y + 0.08) continue;
+      const after = Math.hypot(fx - THREE.MathUtils.clamp(fx, b.min.x, b.max.x), fz - THREE.MathUtils.clamp(fz, b.min.z, b.max.z));
+      const before = Math.hypot(s.feet.x - THREE.MathUtils.clamp(s.feet.x, b.min.x, b.max.x), s.feet.z - THREE.MathUtils.clamp(s.feet.z, b.min.z, b.max.z));
+      if (after < CHILD.radius && after < before) return true;
+    }
     const nx = s.feet.x + (axis === "x" ? step + Math.sign(step) * CHILD.radius * 0.5 : 0);
     const nz = s.feet.z + (axis === "z" ? step + Math.sign(step) * CHILD.radius * 0.5 : 0);
     return groundAt(nx, nz, s.feet.y + rays[0]) - s.feet.y > CHILD.step;
@@ -109,6 +117,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     s.near = game.colliders.filter((o, i) => !o.userData.held && game.boxes[i].distanceToPoint(s.feet) < 1.5);
+    s.dyn = game.boxes.filter((b, i) => game.colliders[i].userData.drawer && b.distanceToPoint(s.feet) < 1);
 
     let ix = 0, iz = 0;
     s.pressed.forEach((c) => {
@@ -173,11 +182,11 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       let eyeOff = -0.4;
       if (game.sit) {
         const ta = game.sitApproach, t0 = (performance.now() - game.sitStart) / 1000, t = t0 - ta + 0.45;
-        const fx = sp.x - 0.42;
+        const sd = game.sitDir, fx = sp.x + sd.x * 0.42, fz = sp.z + sd.z * 0.42;
         game.holding = game.press = t > 0.3 && t < 1.12;
         if (game.holding) {
-          game.handle.set(sp.x - 0.14, game.seatY + 0.045, sp.z + 0.15);
-          game.gripL.set(sp.x - 0.14, game.seatY + 0.045, sp.z - 0.15);
+          game.handle.set(sp.x + sd.x * 0.14 + sd.z * 0.15, game.seatY + 0.045, sp.z + sd.z * 0.14 - sd.x * 0.15);
+          game.gripL.set(sp.x + sd.x * 0.14 - sd.z * 0.15, game.seatY + 0.045, sp.z + sd.z * 0.14 + sd.x * 0.15);
         }
         if (t0 < ta) {
           const P = game.sitPath;
@@ -188,22 +197,22 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
           const sl = P[i].distanceTo(P[i - 1]) || 1;
           s.feet.lerpVectors(P[i - 1], P[i], Math.min(1, d / sl));
           const left = total * (1 - ez(t0 / ta));
-          turnTo(left < 0.35 ? -Math.PI / 2 : Math.atan2(-(P[i].x - P[i - 1].x), -(P[i].z - P[i - 1].z)));
+          turnTo(left < 0.35 ? game.sitYaw - Math.PI : Math.atan2(-(P[i].x - P[i - 1].x), -(P[i].z - P[i - 1].z)));
           s.euler.x += ((left < 0.35 ? -0.35 : -0.1) - s.euler.x) * k;
           eyeOff = 0;
           game.speed = 1.3;
           game.bob += (1.3 * dt / CHILD.stride) * Math.PI;
         } else if (t < 1.0) {
           const b = ez((t - 0.45) / 0.55);
-          s.feet.set(fx + (sp.x - fx) * b, 0.06 + (sp.y + 0.02) * b + Math.sin(b * Math.PI) * 0.09, sp.z);
-          turnTo(-Math.PI / 2);
+          s.feet.set(fx + (sp.x - fx) * b, 0.06 + (sp.y + 0.02) * b + Math.sin(b * Math.PI) * 0.09, fz + (sp.z - fz) * b);
+          turnTo(game.sitYaw - Math.PI);
           s.euler.x += (-0.65 - s.euler.x) * k;
           eyeOff = -0.1 - 0.25 * Math.sin(b * Math.PI) - 0.1 * b;
           s.euler.z = Math.sin(b * Math.PI * 2) * 0.05;
         } else if (t < 1.55) {
           const c = ez((t - 1.0) / 0.55);
           s.feet.set(sp.x, sp.y + 0.08 - 0.08 * c, sp.z);
-          s.euler.y = -Math.PI / 2 + Math.PI * c;
+          s.euler.y = game.sitYaw - Math.PI + Math.PI * c;
           s.euler.x += (-0.05 - s.euler.x) * k;
           s.euler.z = 0;
           eyeOff = -0.2 - 0.2 * c - Math.sin(c * Math.PI) * 0.04;

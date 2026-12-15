@@ -65,10 +65,12 @@ function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const REACH = 1.4;
+const ARM = 0.55;
 const SEATS = [
   { x: planX(598), z: planZ(321), L: 0.85, D: 0.38, sit: 0.05 },
   { x: planX(1224), z: planZ(162), L: 0.8, D: 0.6, sit: -0.35 },
   { x: planX(1218), z: planZ(405), L: 0.85, D: 0.66, sit: -0.4 },
+  { x: planX(300), z: planZ(282) + 0.08, L: 0.22, D: 0.2, sit: 0, wc: true },
 ].map((q) => ({ ...q, box: new THREE.Box3(new THREE.Vector3(q.x - q.D, 0.06, q.z - q.L), new THREE.Vector3(q.x + q.D, 0.85, q.z + q.L)) }));
 let seatI = 0;
 const sofaMid = new THREE.Vector3();
@@ -82,6 +84,7 @@ export default function House() {
   const activeDrawer = useRef<Drawer | null>(null);
   const stool = useRef({ pending: 0, heldAt: 0, sv: 0, box: new THREE.Box3(), held: false, idx: [] as number[], meshes: [] as THREE.Object3D[], dist: 0.5, ang: 0, mid: new THREE.Vector3(), closed: 0 });
   const waiting = useRef<{ d: Door; since: number } | null>(null);
+  const pendDrawer = useRef<{ d: Drawer; since: number } | null>(null);
   const tools = useRef({ ray: new THREE.Raycaster(), dir: new THREE.Vector3(), doorMeshes: [] as THREE.Object3D[], hitMeshes: [] as THREE.Object3D[] });
 
   useLayoutEffect(() => {
@@ -189,7 +192,12 @@ export default function House() {
     camera.getWorldDirection(dir);
     ray.set(camera.position, dir);
     ray.far = REACH;
-    const hit = ray.intersectObjects(hitMeshes, false)[0];
+    let hit: THREE.Intersection | undefined = ray.intersectObjects(hitMeshes, false)[0];
+    if (hit) {
+      const d0 = hit.distance;
+      const blockers = game.colliders.filter((m, i) => !m.userData.door && !m.userData.drawer && !m.userData.stool && game.boxes[i].distanceToPoint(camera.position) < d0 && ray.ray.intersectsBox(game.boxes[i]));
+      if (ray.intersectObjects(blockers, false).some((b) => b.distance < d0 - 0.02)) hit = undefined;
+    }
     const door = hit?.object.userData.door as Door | undefined;
     const drw = hit?.object.userData.drawer as Drawer | undefined;
     const st = stool.current;
@@ -201,10 +209,10 @@ export default function House() {
     }
     let peekHit = false;
     if (!hit && !st.held && game.crouch && !game.sit && !game.peek) {
-      SEATS.forEach((q, i) => { if (!peekHit && ray.ray.intersectBox(q.box, tmpV) && tmpV.distanceTo(camera.position) < 1.6) { peekHit = true; seatI = i; } });
+      SEATS.forEach((q, i) => { if (!peekHit && !q.wc && ray.ray.intersectBox(q.box, tmpV) && tmpV.distanceTo(camera.position) < 1.6) { peekHit = true; seatI = i; } });
     }
     const SQ = SEATS[seatI];
-    if (sofaHit) sofaMid.set(SQ.x + SQ.sit - 0.05, 0.62, THREE.MathUtils.clamp(tmpV.z, SQ.z - SQ.L + 0.3, SQ.z + SQ.L - 0.3));
+    if (sofaHit) { if (SQ.wc) sofaMid.set(SQ.x, 0.62, SQ.z); else sofaMid.set(SQ.x + SQ.sit - 0.05, 0.62, THREE.MathUtils.clamp(tmpV.z, SQ.z - SQ.L + 0.3, SQ.z + SQ.L - 0.3)); }
     const looked = st.held || onStool ? st : door ?? drw;
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.pending === undefined && active.current !== door && waiting.current?.d !== door);
@@ -259,33 +267,41 @@ export default function House() {
           game.sit = false;
           game.standStart = performance.now();
           game.sitFrom.copy(game.feet);
-          game.standTo.set(game.sitPos.x - 0.67, 0.06, game.sitPos.z);
+          game.standTo.copy(game.sitPos).addScaledVector(game.sitDir, 0.67).setY(0.06);
         }
       } else if (sofaHit && free) {
         game.sit = true;
         game.sitStart = performance.now();
         game.sitFrom.copy(game.feet);
         game.sitPos.set(SQ.x + SQ.sit, 0.42, sofaMid.z);
-        game.sitYaw = Math.PI / 2;
-        ray.set(tmpV.set(game.sitPos.x - 0.12, 1.2, game.sitPos.z), DOWN);
-        ray.far = 1.2;
-        const seat = ray.intersectObjects(scene.children, true).find((h) => {
-          const m = (h.object as THREE.Mesh).material as THREE.Material;
-          return (h.object as THREE.Mesh).isMesh && m.visible && !(m instanceof THREE.ShaderMaterial);
-        });
-        game.seatY = seat ? seat.point.y : 0.45;
-        game.sitPos.y = game.seatY - 0.09;
-        const front = new THREE.Vector3(game.sitPos.x - 0.42, 0.06, sofaMid.z);
-        const path = [game.feet.clone()];
-        if (game.feet.x > SQ.x - SQ.D - 0.05) {
-          const ze = SQ.z + (Math.sign(game.feet.z - SQ.z) || 1) * (SQ.L + 0.3);
-          if (Math.abs(game.feet.z - SQ.z) < SQ.L + 0.25) path.push(new THREE.Vector3(Math.max(game.feet.x, SQ.x + SQ.D + 0.1), 0.06, ze));
-          path.push(new THREE.Vector3(SQ.x - SQ.D - 0.3, 0.06, ze));
+        game.sitDir.set(SQ.wc ? 0 : -1, 0, SQ.wc ? 1 : 0);
+        game.sitYaw = Math.atan2(-game.sitDir.x, -game.sitDir.z);
+        if (SQ.wc) {
+          game.seatY = 0.545;
+          game.sitPos.y = game.seatY - 0.09;
+          game.sitPath = [game.feet.clone(), game.sitPos.clone().addScaledVector(game.sitDir, 0.42).setY(0.06)];
+        } else {
+          ray.set(tmpV.set(game.sitPos.x - 0.12, 1.2, game.sitPos.z), DOWN);
+          ray.far = 1.2;
+          const seat = ray.intersectObjects(scene.children, true).find((h) => {
+            const m = (h.object as THREE.Mesh).material as THREE.Material;
+            return (h.object as THREE.Mesh).isMesh && m.visible && !(m instanceof THREE.ShaderMaterial);
+          });
+          game.seatY = seat ? seat.point.y : 0.45;
+          game.sitPos.y = game.seatY - 0.09;
+          const front = new THREE.Vector3(game.sitPos.x - 0.42, 0.06, sofaMid.z);
+          const path = [game.feet.clone()];
+          if (game.feet.x > SQ.x - SQ.D - 0.05) {
+            const ze = SQ.z + (Math.sign(game.feet.z - SQ.z) || 1) * (SQ.L + 0.3);
+            if (Math.abs(game.feet.z - SQ.z) < SQ.L + 0.25) path.push(new THREE.Vector3(Math.max(game.feet.x, SQ.x + SQ.D + 0.1), 0.06, ze));
+            path.push(new THREE.Vector3(SQ.x - SQ.D - 0.3, 0.06, ze));
+          }
+          path.push(front);
+          game.sitPath = path;
         }
-        path.push(front);
+        const path = game.sitPath;
         let len = 0;
         for (let i = 1; i < path.length; i++) len += path[i].distanceTo(path[i - 1]);
-        game.sitPath = path;
         game.sitApproach = Math.max(0.45, len / 1.3);
       } else if (st.held) {
         st.held = false;
@@ -304,15 +320,14 @@ export default function House() {
         game.approach = true;
         st.pending = now;
       } else if (drw && free && !game.hintOff) {
-        game.pull = false;
-        game.push.set(0, 0, 0);
-        game.busyDur = 1500;
-        game.rel = 0.72;
-        game.busyStart = performance.now();
-        game.busy = game.busyStart + game.busyDur;
-        drw.at = now + 0.3;
-        drw.knob.getWorldPosition(game.handle);
-        activeDrawer.current = drw;
+        drw.knob.getWorldPosition(tmpV);
+        const far = flat(tmpV) - ARM;
+        if (far > 0) {
+          const dx = tmpV.x - feet.x, dz = tmpV.z - feet.z, dl = Math.hypot(dx, dz);
+          game.stand.set(feet.x + (dx / dl) * far, feet.y, feet.z + (dz / dl) * far);
+          game.approach = true;
+        }
+        pendDrawer.current = { d: drw, since: now };
       }
       const d = door;
       if (d) {
@@ -337,6 +352,20 @@ export default function House() {
       }
     }
 
+    const pd = pendDrawer.current;
+    if (pd && (!game.approach || flat(game.stand) < 0.05 || now - pd.since > 2)) {
+      game.approach = false;
+      game.pull = false;
+      game.push.set(0, 0, 0);
+      game.busyDur = 1500;
+      game.rel = 0.72;
+      game.busyStart = performance.now();
+      game.busy = game.busyStart + game.busyDur;
+      pd.d.at = now + 0.3;
+      pd.d.knob.getWorldPosition(game.handle);
+      activeDrawer.current = pd.d;
+      pendDrawer.current = null;
+    }
     const w = waiting.current;
     if (w && (flat(game.stand) < 0.05 || now - w.since > 2.5)) {
       game.approach = false;

@@ -39,6 +39,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       down: new THREE.Vector3(0, -1, 0),
       euler: new THREE.Euler(0, 0, 0, "YXZ"),
       near: [] as THREE.Object3D[],
+      peekLook: 0,
     };
   }, []);
 
@@ -125,7 +126,10 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       const yaw = game.peekYaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
       const t = (performance.now() - game.peekStart) / 1000;
       let eyeOff = -0.36, lean = 0;
-      s.euler.y += Math.atan2(Math.sin(yaw - s.euler.y), Math.cos(yaw - s.euler.y)) * k;
+      const mdy = Math.atan2(Math.sin(s.euler.y - s.lastYaw), Math.cos(s.euler.y - s.lastYaw));
+      s.peekLook = game.peek && t > 0.5 ? THREE.MathUtils.clamp(s.peekLook + mdy, -0.7, 0.7) : s.peekLook * (1 - k);
+      const ty = yaw + s.peekLook;
+      s.euler.y = s.lastYaw + Math.atan2(Math.sin(ty - s.lastYaw), Math.cos(ty - s.lastYaw)) * k;
       if (game.peek && t < 0.5) {
         const a = ez(t / 0.5);
         s.feet.lerpVectors(game.peekFrom, game.peekPos, a);
@@ -147,8 +151,8 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       }
       game.holding = game.press = game.peek && t > 0.4 && t < 1.05;
       if (game.holding) {
-        game.handle.set(game.peekPos.x + fx * 0.3 - fz * 0.16, game.peekPos.y + 0.045, game.peekPos.z + fz * 0.3 + fx * 0.16);
-        game.gripL.set(game.peekPos.x + fx * 0.3 + fz * 0.16, game.peekPos.y + 0.045, game.peekPos.z + fz * 0.3 - fx * 0.16);
+        game.handle.set(game.peekPos.x + fx * 0.42 - fz * 0.16, game.peekPos.y + 0.045, game.peekPos.z + fz * 0.42 + fx * 0.16);
+        game.gripL.set(game.peekPos.x + fx * 0.42 + fz * 0.16, game.peekPos.y + 0.045, game.peekPos.z + fz * 0.42 - fx * 0.16);
       }
       s.vel.set(0, 0, 0);
       s.vy = 0;
@@ -261,6 +265,13 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     const sx = s.vel.x * dt, sz = s.vel.z * dt;
     if (blocked("x", sx)) s.vel.x = 0; else s.feet.x += sx;
     if (blocked("z", sz)) s.vel.z = 0; else s.feet.z += sz;
+    game.shoveBlocked = false;
+    if (game.shove.x || game.shove.z) {
+      const hx = game.shove.x, hz = game.shove.z;
+      if (blocked("x", hx)) game.shoveBlocked = true; else s.feet.x += hx;
+      if (blocked("z", hz)) game.shoveBlocked = true; else s.feet.z += hz;
+      game.shove.set(0, 0, 0);
+    }
 
     const g = groundAt(s.feet.x, s.feet.z, s.feet.y + RAY_HEIGHTS[0]);
     if (s.vy <= 0 && g >= s.feet.y - 0.02) {

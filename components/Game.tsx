@@ -37,7 +37,7 @@ function Hint() {
       if (game.hint) {
         s.left = `${(game.hintPos.x + 1) * 50}%`;
         s.top = `${(1 - game.hintPos.y) * 50}%`;
-        s.transform = `translate(-50%, -50%) perspective(400px) rotateY(${game.hintTilt[0]}rad) rotateX(${game.hintTilt[1]}rad) rotate(-1.5deg)`;
+        s.transform = `translate(-50%, -50%) perspective(400px) rotateY(${game.hintTilt[0]}rad) rotateX(${game.hintTilt[1]}rad) rotate(-1.5deg) scale(0.45)`;
       }
       id = requestAnimationFrame(tick);
     };

@@ -5,7 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildHouse, K, planX, planZ } from "@/lib/buildHouse";
-import { game } from "@/lib/game";
+import { CHILD, game } from "@/lib/game";
 
 type Door = {
   group: THREE.Group;
@@ -94,7 +94,7 @@ export default function House() {
     added.forEach((root) =>
       root.traverse((o) => {
         const m = o as THREE.Mesh;
-        if (m.isMesh && !(m.material instanceof THREE.ShaderMaterial)) game.colliders.push(m);
+        if (m.isMesh && !m.userData.noCollide && !(m.material instanceof THREE.ShaderMaterial)) game.colliders.push(m);
       }),
     );
     game.boxes = game.colliders.map((o) => new THREE.Box3().setFromObject(o));
@@ -207,18 +207,20 @@ export default function House() {
     if (sofaHit) sofaMid.set(SQ.x + SQ.sit - 0.05, 0.62, THREE.MathUtils.clamp(tmpV.z, SQ.z - SQ.L + 0.3, SQ.z + SQ.L - 0.3));
     const looked = st.held || onStool ? st : door ?? drw;
     const free = game.locked && !game.approach && performance.now() > game.busy;
-    game.hint = free && (drw ? true : !!door && door.target === door.closed && door.pending === undefined);
+    game.hint = free && (drw ? true : !!door && door.pending === undefined && active.current !== door && waiting.current?.d !== door);
     if (st.held || onStool) game.hint = game.locked;
     if ((sofaHit && free) || (peekHit && free) || game.sit || game.peek) game.hint = game.locked;
-    game.hintText = game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : st.held ? "Lâcher" : onStool ? "Attraper" : drw && drw.target ? "Fermer" : "Ouvrir";
+    game.hintText = game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
     game.hintOff = !!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1);
     if (game.hint && !looked && (sofaHit || game.sit || peekHit || game.peek)) {
       if (game.sit || game.peek) game.hintPos.set(0, -0.7, 0); else if (peekHit) game.hintPos.copy(tmpV).setY(Math.max(tmpV.y, 0.3)).project(camera); else game.hintPos.copy(sofaMid).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
     }
     if (game.hint && looked) {
+      if (looked === door) { const a = door.group.rotation.y, h = door.group.position; door.mid.set(h.x + Math.cos(a) * door.len * 0.5, 1, h.z - Math.sin(a) * door.len * 0.5); }
       game.hintPos.copy(looked.mid).project(camera);
-      const nx = Math.sin(looked.closed), nz = Math.cos(looked.closed);
+      const ca = looked === door ? door.group.rotation.y : looked.closed;
+      const nx = Math.sin(ca), nz = Math.cos(ca);
       const s = Math.sign((feet.x - looked.mid.x) * nx + (feet.z - looked.mid.z) * nz) || 1;
       game.hintTilt[0] = Math.atan2(dir.x * nz - dir.z * nx, -(dir.x * nx + dir.z * nz)) * s * 0.05;
       game.hintTilt[1] = dir.y * 0.05;
@@ -245,9 +247,9 @@ export default function House() {
         const nx = sideX ? Math.sign(dx) || 1 : 0, nz = sideX ? 0 : Math.sign(dz) || 1;
         game.peekFrom.copy(feet);
         game.peekPos.set(
-          sideX ? SQ.x + nx * (SQ.D + 0.3) : THREE.MathUtils.clamp(feet.x, SQ.x - SQ.D + 0.2, SQ.x + SQ.D - 0.2),
+          sideX ? SQ.x + nx * (SQ.D + 0.42) : THREE.MathUtils.clamp(feet.x, SQ.x - SQ.D + 0.2, SQ.x + SQ.D - 0.2),
           feet.y,
-          sideX ? THREE.MathUtils.clamp(feet.z, SQ.z - SQ.L + 0.25, SQ.z + SQ.L - 0.25) : SQ.z + nz * (SQ.L + 0.3),
+          sideX ? THREE.MathUtils.clamp(feet.z, SQ.z - SQ.L + 0.25, SQ.z + SQ.L - 0.25) : SQ.z + nz * (SQ.L + 0.42),
         );
         game.peekYaw = Math.atan2(nx, nz);
         game.peek = true;
@@ -329,7 +331,7 @@ export default function House() {
           game.stand.set(game.handle.x + nx * side * 0.3 - Math.cos(d.closed) * 0.12, feet.y, game.handle.z + nz * side * 0.3 + Math.sin(d.closed) * 0.12);
           game.approach = true;
           waiting.current = { d, since: now };
-        } else if (flat(d.mid) > 0.6) {
+        } else {
           d.target = d.closed;
         }
       }
@@ -418,23 +420,61 @@ export default function House() {
       ad.knob.getWorldPosition(game.handle);
       if (performance.now() > game.busy) activeDrawer.current = null;
     }
+    const pinned = game.shoveBlocked;
+    game.shove.set(0, 0, 0);
+    const pushOut = (idx: number[], fx: number, fz: number) => {
+      let hitAny = false;
+      idx.forEach((i) => {
+        const b = game.boxes[i];
+        if (b.max.y < feet.y + 0.1 || b.min.y > feet.y + 1.0) return;
+        const cx = THREE.MathUtils.clamp(feet.x, b.min.x, b.max.x), cz = THREE.MathUtils.clamp(feet.z, b.min.z, b.max.z);
+        let dx = feet.x - cx, dz = feet.z - cz;
+        const dd = Math.hypot(dx, dz), r = CHILD.radius + 0.02;
+        if (dd >= r) return;
+        hitAny = true;
+        if (dd > 1e-4) { dx /= dd; dz /= dd; } else { const fl = Math.hypot(fx, fz) || 1; dx = fx / fl; dz = fz / fl; }
+        game.shove.x += dx * (r - dd);
+        game.shove.z += dz * (r - dd);
+      });
+      return hitAny;
+    };
     c.drawers.forEach((d) => {
       if (Math.abs(d.target - d.t) < 0.001) return;
+      const pt = d.t;
       d.t += (d.target - d.t) * (1 - Math.exp(-delta * 4));
-      if (d.ang !== undefined) d.group.rotation.y = d.ang * d.t;
-      else d.group.position.copy(d.out!).multiplyScalar(d.t);
+      const apply = () => {
+        if (d.ang !== undefined) d.group.rotation.y = d.ang * d.t;
+        else d.group.position.copy(d.out!).multiplyScalar(d.t);
+        d.group.updateMatrixWorld(true);
+        d.idx.forEach((i) => game.boxes[i].setFromObject(game.colliders[i]));
+      };
+      apply();
+      d.group.getWorldPosition(tmpV);
+      const ox = d.out ? d.out.x : feet.x - tmpV.x, oz = d.out ? d.out.z : feet.z - tmpV.z;
+      if (pushOut(d.idx, ox, oz) && pinned && d.t > pt) { d.t = pt; apply(); }
       gl.shadowMap.needsUpdate = true;
-      d.group.updateMatrixWorld(true);
-      d.idx.forEach((i) => game.boxes[i].setFromObject(game.colliders[i]));
     });
 
     c.doors.forEach((d) => {
       if (d.pending !== undefined && now >= (d.openAt ?? 0)) { d.target = d.pending; d.pending = undefined; }
       const diff = wrap(d.target - d.group.rotation.y);
       if (Math.abs(diff) < 0.0005) return;
+      const pr = d.group.rotation.y;
       d.group.rotation.y += diff * (1 - Math.exp(-delta * (d.target === d.closed ? 3 : 2.2)));
       gl.shadowMap.needsUpdate = true;
       d.group.updateMatrixWorld(true);
+      const h = d.group.position, a = d.group.rotation.y;
+      const ux = Math.cos(a), uz = -Math.sin(a);
+      const rx = feet.x - h.x, rz = feet.z - h.z;
+      const along = THREE.MathUtils.clamp(rx * ux + rz * uz, 0, d.len);
+      const px = rx - ux * along, pz = rz - uz * along, pd = Math.hypot(px, pz), r = CHILD.radius + 0.05;
+      if (pd < r && feet.y < 1.5) {
+        const side = Math.sign(rx * Math.sin(pr) + rz * Math.cos(pr)) || 1;
+        const nx = Math.sin(a) * side, nz = Math.cos(a) * side;
+        game.shove.x += nx * (r - pd);
+        game.shove.z += nz * (r - pd);
+        if (pinned) { d.group.rotation.y = pr; d.group.updateMatrixWorld(true); }
+      }
       d.idx.forEach((i) => game.boxes[i].setFromObject(game.colliders[i]));
     });
   });

@@ -11,11 +11,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .inv { position: fixed; z-index: 5; right: 20px; bottom: 20px; width: 200px; pointer-events: none; }
 .inv path { fill: #080808; fill-opacity: 0.6; }
 
-.hint { position: absolute; transform: translate(-50%, -50%); scale: 0.45; display: flex; align-items: center; gap: 0.45em; padding: 12px 24px 12px 20px; background: #fff; border: 3.5px solid #2e2880; border-radius: 22px 28px 20px 30px / 26px 20px 30px 22px; box-shadow: 0 3px 0 #2e2880; color: #2e2880; font: 400 30px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
-.hint .key { position: relative; width: 48px; height: 48px; margin: 4px 10px 4px 6px; display: grid; place-items: center; }
-.hint .key img { width: 44px; height: 44px; }
+.hint { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 0.45em; padding: 12px 24px 12px 20px; background: #fff; border: 3.5px solid #2e2880; border-radius: 22px 28px 20px 30px / 26px 20px 30px 22px; box-shadow: 0 3px 0 #2e2880; color: #2e2880; font: 400 33px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+.hint .key { position: relative; width: 56px; height: 56px; margin: 4px 10px 4px 6px; display: grid; place-items: center; }
+.hint .key img { width: 52px; height: 52px; }
 .hint .key .cap { min-width: 36px; padding: 4px 6px; border: 3px solid #2e2880; border-radius: 9px 11px 8px 12px; background: #fce9d6; text-align: center; font-size: 22px; }
-.hint .key svg { position: absolute; inset: -16px; width: 80px; height: 80px; transform: rotate(-90deg); opacity: 0; transition: opacity 0.15s; }
+.hint .key svg { position: absolute; inset: -18px; width: 92px; height: 92px; transform: rotate(-90deg); opacity: 0; transition: opacity 0.15s; }
 .hint.hold .key svg { opacity: 1; }
 .hint .key circle { fill: none; stroke-width: 7.5; stroke-linecap: round; }
 .hint .key .track { stroke: #e8e2f4; }

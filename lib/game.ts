@@ -46,6 +46,8 @@ export const game = {
   sitStart: 0,
   peek: false,
   interactDown: false,
+  shove: new Vector3(),
+  shoveBlocked: false,
   hold: 0,
   holdLock: false,
   hintHold: false,

@@ -742,7 +742,7 @@ export default function House() {
           game.hand = di;
         } else if (shardHit.userData.keyId) game.keys.push(shardHit.userData.keyId);
         else { shardHit.position.y = -10; game.shards++; }
-        game.poke = performance.now();
+        game.pocket = performance.now();
         gl.shadowMap.needsUpdate = true;
       } else if (onVase && free) {
         const m = c.vase.mesh;

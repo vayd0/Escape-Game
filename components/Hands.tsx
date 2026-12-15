@@ -272,7 +272,9 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     hs.current += ((game.holding ? 1 : 0) - hs.current) * (1 - Math.exp(-dt * 8));
     const two = hs.current;
     const carry = game.carry && !door && !game.holding;
-    const up = door || carry || game.holding || game.grab || t < holdUntil.current || performance.now() - game.poke < 700;
+    const pk = carry ? 9 : (performance.now() - game.pocket) / 420;
+    const up = door || carry || game.holding || game.grab || t < holdUntil.current || pk < 1 || performance.now() - game.poke < 700;
+    if (!up && pk < 1.5) raise.current = 0;
     raise.current += ((up ? 1 : 0) - raise.current) * (1 - Math.exp(-dt * (up ? 10 : 4)));
     const r = raise.current;
     if (mesh.current) mesh.current.visible = r > 0.01;
@@ -315,6 +317,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
       hy += (e.y - hy) * w; hpi += (e.x - hpi) * w; hro += (e.z - hro) * w;
       hp[0] += (tgtP.x - hp[0]) * w; hp[1] += (tgtP.y - hp[1]) * w; hp[2] += (tgtP.z - hp[2]) * w;
     }
+    if (pk < 1) { const d = S(pk, 0.3, 1); hp[0] += d * 1.2; hp[1] -= d * 4.5; hp[2] += d * 1.5; hpi -= d * 0.6; }
     place(W, 0, hp, hy, hpi, hro, false);
     const lx = W[0] * SHOULDER[0] + W[4] * SHOULDER[1] + W[8] * SHOULDER[2] + W[12];
     const ly = W[1] * SHOULDER[0] + W[5] * SHOULDER[1] + W[9] * SHOULDER[2] + W[13];

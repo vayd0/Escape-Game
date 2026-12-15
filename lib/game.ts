@@ -21,7 +21,6 @@ export const game = {
   poke: 0,
   pocket: -1e9,
   mini: "",
-  bone: false,
   handW: new Matrix4(),
   feet: new Vector3(),
   locked: false,

@@ -264,7 +264,7 @@ export default function House() {
   });
   const vacRef = useRef({ held: false, run: 0, ph: 0, ash: 1 });
   const fedRef = useRef(false);
-  const legoRef = useRef({ on: false, done: false, bricks: [] as THREE.Group[], ghosts: [] as THREE.LineSegments[], slot: [] as number[], at: [] as number[], o: new THREE.Vector3(), yaw: 0, drag: -1, snap: -1, q: new THREE.Quaternion(), bone: null as THREE.Group | null, ready: false });
+  const legoRef = useRef({ on: false, done: false, bricks: [] as THREE.Group[], ghosts: [] as THREE.LineSegments[], slot: [] as number[], at: [] as number[], o: new THREE.Vector3(), yaw: 0, drag: -1, snap: -1, q: new THREE.Quaternion(), bone: null as THREE.Group | null });
   const slotPos = (k: number, out: THREE.Vector3) => {
     const lr = legoRef.current, x = (LSLOTS[k][0] - 8) * ST, z = LSLOTS[k][1] * ST, cy = Math.cos(lr.yaw), sy = Math.sin(lr.yaw);
     return out.set(lr.o.x + x * cy + z * sy, lr.o.y, lr.o.z - x * sy + z * cy);
@@ -438,7 +438,7 @@ export default function House() {
     scene.add(cb);
     added.push(cb);
     const lr = legoRef.current;
-    lr.bricks = [[0xd9302b, 0.3, 0.24, 0.4], [0x2a63c9, 0.18, 0.34, 2.1], [0xf5c518, 0.36, 0.06, 1.2], [0x2f9e44, 0.05, 0.3, 2.8], [0xff8a1f, 0.42, 0.2, 0.2]].map(([col, dx, dz, ry]) => { const g = c.lego(0, 0, 0, col, ry); g.scale.setScalar(LS); g.position.set(LEGO.x + dx, 0.06, LEGO.z + dz); added.push(g); return g; });
+    lr.bricks = [[0xd9302b, 0.3, 0.24, 0.4], [0x2a63c9, 0.18, 0.34, 2.1], [0xf5c518, 0.36, 0.06, 1.2], [0x2f9e44, 0.05, 0.3, 2.8], [0xff8a1f, 0.42, 0.2, 0.2]].map(([col, dx, dz, ry]) => { const g = c.lego(0, 0, 0, col, ry); g.scale.setScalar(LS); g.position.set(LEGO.x + dx, 0.06, LEGO.z + dz); added.push(g); shine(g, shineOn); return g; });
     const gGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.064 * LS, 0.023 * LS, 0.032 * LS));
     const gMat = new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.016, gapSize: 0.01, transparent: true });
     const fGeo = new THREE.BoxGeometry(0.064 * LS, 0.023 * LS, 0.032 * LS), fMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false });
@@ -505,8 +505,20 @@ export default function House() {
         el.style.cursor = "";
         lr.bone = new THREE.Group();
         lr.bone.position.copy(lr.o);
+        lr.bone.rotation.y = lr.yaw;
         scene.add(lr.bone);
         lr.bricks.forEach((k) => lr.bone!.attach(k));
+        const bg = lr.bone, cx = ctx.current!;
+        Object.assign(bg.userData, { keyId: "bone", size: 0.42, hy: 0, s0: 1, hold: 0.35, pickR: 0.2 });
+        const hk = bg.clone();
+        hk.visible = false;
+        const src: THREE.Mesh[] = [];
+        bg.traverse((o) => { if ((o as THREE.Mesh).isMesh) src.push(o as THREE.Mesh); });
+        let mi = 0;
+        hk.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const sm = src[mi++]; const mt = ((sm.userData.baseMat ?? sm.material) as THREE.MeshStandardMaterial).clone(); mt.emissive.copy(mt.color).multiplyScalar(0.8); m.material = mt; m.userData = {}; } });
+        bg.userData.hud = hk;
+        hud.add(hk);
+        cx.keys.push({ id: "bone", g: bg });
         window.dispatchEvent(new Event("lego-done"));
       }
     };
@@ -572,7 +584,6 @@ export default function House() {
       if (game.mini !== "lego") {
         lgr.on = false;
         lgr.ghosts.forEach((g) => g.position.set(0, -50, 0));
-        lgr.ready = lgr.done;
         gl.domElement.style.cursor = "";
         gl.shadowMap.needsUpdate = true;
       } else {
@@ -597,6 +608,7 @@ export default function House() {
         camera.updateMatrixWorld();
         camera.localToWorld(tmpV.copy(FIST).applyMatrix4(game.handW).multiplyScalar(0.1));
         po.o.position.lerpVectors(po.p0, tmpV, THREE.MathUtils.smoothstep(pk, 0, 0.3));
+        if (po.o.userData.hold) po.o.scale.setScalar(1 + (po.o.userData.hold - 1) * THREE.MathUtils.smoothstep(pk, 0, 0.3));
       }
     }
     const vr = vacRef.current;
@@ -619,13 +631,12 @@ export default function House() {
         if (!k.g.visible || game.keys.includes(k.id)) continue;
         const wp = k.g.getWorldPosition(tmpV);
         const d = camera.position.distanceTo(wp);
-        if (d < best && ray.ray.distanceSqToPoint(wp) < 0.06 * 0.06 && !(hit && hit.distance < d - (hit.object.userData.drawer ? 0.12 : 0))) { best = d; shardHit = k.g; }
+        if (d < best && ray.ray.distanceSqToPoint(wp) < (k.g.userData.pickR ?? 0.06) ** 2 && !(hit && hit.distance < d - (hit.object.userData.drawer ? 0.12 : 0))) { best = d; shardHit = k.g; }
       }
     }
     const aimAt = (p: THREE.Vector3, r: number, max: number) => { const d = camera.position.distanceTo(p); return d < max && ray.ray.distanceSqToPoint(p) < r * r && !(hit && hit.distance < d - 0.3); };
-    const onBone = legoRef.current.ready && aimAt(legoRef.current.o, 0.28, 1.8);
-    const onLego = !onBone && !legoRef.current.done && !game.bone && !fedRef.current && !vr.held && !shardHit && aimAt(LEGO, 0.25, 1.6);
-    const onKennel = game.bone && aimAt(c.kennel.root.localToWorld(kennelP.set(0, 0.25, -0.35)), 0.3, 1.8);
+    const onLego = !legoRef.current.done && !fedRef.current && !vr.held && !shardHit && aimAt(LEGO, 0.25, 1.6);
+    const onKennel = game.keys.includes("bone") && aimAt(c.kennel.root.localToWorld(kennelP.set(0, 0.25, -0.35)), 0.3, 1.8);
     st.mid.copy(c.stool.position).setY(0.55);
     let sofaHit = false;
     if (!hit && !st.held && !game.crouch && !game.sit) {
@@ -637,25 +648,25 @@ export default function House() {
     }
     const SQ = SEATS[seatI];
     if (sofaHit) { if (SQ.wc) sofaMid.set(SQ.x, 0.62, SQ.z); else sofaMid.set(SQ.x + SQ.sit - 0.05, 0.62, THREE.MathUtils.clamp(tmpV.z, SQ.z - SQ.L + 0.3, SQ.z + SQ.L - 0.3)); }
-    const looked = onLego || onKennel || onBone ? null : st.held || onStool ? st : door ?? drw;
+    const looked = onLego || onKennel ? null : st.held || onStool ? st : door ?? drw;
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.pending === undefined && active.current !== door && waiting.current?.d !== door);
     if (st.held || onStool) game.hint = game.locked;
-    if (onVase || shardHit || onVac || onLego || onKennel || onBone) game.hint = free;
+    if (onVase || shardHit || onVac || onLego || onKennel) game.hint = free;
     const vacDrop = vr.held && !looked && !shardHit && !onVase;
     if (vacDrop) game.hint = free;
     if (game.cine) game.hint = false;
     if ((sofaHit && free) || (peekHit && free) || game.sit || game.peek) game.hint = game.locked;
-    game.hintText = onBone ? "Ramasser" : onLego ? "Construire" : onKennel ? "Donner l'os" : onVac ? "Prendre" : vacDrop && !sofaHit && !peekHit ? "Poser" : shardHit ? "Ramasser" : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
-    game.hintLocked = !onLego && !onKennel && !onBone && !!door && !drw && !!door.lock && !game.keys.includes(door.lock);
-    game.hintOff = !onLego && !onKennel && !onBone && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked;
+    game.hintText = onLego ? "Construire" : onKennel ? "Donner l'os" : onVac ? "Prendre" : vacDrop && !sofaHit && !peekHit ? "Poser" : shardHit ? "Ramasser" : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
+    game.hintLocked = !onLego && !onKennel && !!door && !drw && !!door.lock && !game.keys.includes(door.lock);
+    game.hintOff = !onLego && !onKennel && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked;
     if (game.hint && !looked && (sofaHit || game.sit || peekHit || game.peek)) {
       if (game.sit || game.peek) game.hintPos.set(0, -0.7, 0); else if (peekHit) game.hintPos.copy(tmpV).setY(Math.max(tmpV.y, 0.3)).project(camera); else game.hintPos.copy(sofaMid).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
     }
     if (game.hint && vacDrop && !sofaHit && !peekHit) { game.hintPos.set(0, -0.7, 0); game.hintTilt[0] = game.hintTilt[1] = 0; }
-    if (game.hint && (onVase || shardHit || onVac || onLego || onKennel || onBone)) {
-      if (onLego || onKennel || onBone) { const hp = onBone ? legoRef.current.o : onLego ? LEGO : kennelP; game.hintPos.copy(hp).setY(hp.y + 0.25).project(camera); }
+    if (game.hint && (onVase || shardHit || onVac || onLego || onKennel)) {
+      if (onLego || onKennel) { const hp = onLego ? LEGO : kennelP; game.hintPos.copy(hp).setY(hp.y + 0.25).project(camera); }
       else if (onVac) c.vac.getWorldPosition(game.hintPos).setY(game.hintPos.y + 0.6).project(camera);
       else if (shardHit) { shardHit.getWorldPosition(game.hintPos); game.hintPos.setY(game.hintPos.y + 0.12).project(camera); } else game.hintPos.copy(c.vase.mesh.position).setY(c.vase.mesh.position.y + 0.3).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
@@ -732,6 +743,7 @@ export default function House() {
       vacG.set(hg[2], hg[3], hg[4]);
       gripHand(game.handLocal, hBx.set(0, Math.sin(hg[0]), -Math.cos(hg[0])), hBy.set(Math.cos(hg[1]), Math.sin(hg[1]), 0), vacG);
       if (torch) heldIt.makeRotationX(-Math.PI / 2).setPosition(vacG.x + HOLE.x, vacG.y + HOLE.y, vacG.z + HOLE.z);
+      else if (heldId === "bone") heldIt.makeRotationY(Math.PI / 2).setPosition(vacG.x + HOLE.x, vacG.y + HOLE.y, vacG.z + HOLE.z);
       else {
         heldIt.makeRotationFromQuaternion(heldQ.setFromUnitVectors(DOWN, hBx.set(-0.5, 0.1, -1).normalize())).multiply(heldS.makeRotationY(Math.PI / 2));
         heldIt.setPosition(vacG.x + HOLE.x, vacG.y + HOLE.y - 0.01, vacG.z + HOLE.z);
@@ -739,7 +751,7 @@ export default function House() {
       camera.updateMatrixWorld();
       heldM.copy(camera.matrixWorld).multiply(heldIt);
       heldM.decompose(held.position, held.quaternion, held.scale);
-      held.scale.setScalar(torch ? 1 : 1.2);
+      held.scale.setScalar(held.userData.hold ?? (torch ? 1 : 1.2));
       held.updateMatrixWorld();
     }
     const tc = torchRef.current;
@@ -776,15 +788,6 @@ export default function House() {
     if (game.interact || forced) {
       game.interact = false;
       if (forced) {
-      } else if (onBone && free) {
-        const lr = legoRef.current, po = pocketRef.current;
-        lr.ready = false;
-        game.bone = true;
-        if (po.o) endPocket(po.o);
-        po.o = lr.bone;
-        po.p0.copy(lr.bone!.position);
-        game.pocket = performance.now();
-        gl.shadowMap.needsUpdate = true;
       } else if (onLego && free) {
         const lr = legoRef.current;
         camera.getWorldDirection(dropV).setY(0).normalize();
@@ -801,11 +804,15 @@ export default function House() {
         gl.shadowMap.needsUpdate = true;
         window.dispatchEvent(new Event("lego-open"));
       } else if (onKennel && free) {
-        game.bone = false;
+        game.keys.splice(game.keys.indexOf("bone"), 1);
+        game.hand = -1;
+        const bg = legoRef.current.bone!;
+        bg.visible = false;
+        bg.userData.inHand = false;
         fedRef.current = true;
         c.vase.shards.forEach((s) => { if (s.userData.kennel) s.visible = true; });
         const lr = legoRef.current;
-        lr.bricks.forEach((b) => scene.attach(b));
+        lr.bricks.forEach((b) => { scene.attach(b); b.scale.setScalar(LS); b.traverse((o) => { if (o.userData.baseMat) (o as THREE.Mesh).material = o.userData.baseMat; }); });
         lr.o.copy(c.kennel.root.localToWorld(tmpV.set(-0.12, 0, -0.62)));
         lr.o.y = floorAt(lr.o.x, lr.o.z, 1);
         c.kennel.root.localToWorld(tmpV2.set(1, 0, -0.62)).sub(c.kennel.root.localToWorld(tmpV.set(0, 0, -0.62)));
@@ -899,8 +906,9 @@ export default function House() {
           camera.getWorldDirection(dropV).setY(0).normalize();
           const dx = camera.position.x + dropV.x * 0.35, dz = camera.position.z + dropV.z * 0.35, a = Math.atan2(dropV.x, dropV.z);
           const torch = game.keys[di] === "torch";
-          dg.position.set(dx, floorAt(dx, dz, camera.position.y - 0.2) + (torch ? 0.027 : 0.012), dz);
-          if (torch) dg.rotation.set(0, a, Math.PI / 2); else dg.rotation.set(-Math.PI / 2, 0, a);
+          const bone = game.keys[di] === "bone";
+          dg.position.set(dx, floorAt(dx, dz, camera.position.y - 0.2) + (torch ? 0.027 : bone ? 0 : 0.012), dz);
+          if (torch) dg.rotation.set(0, a, Math.PI / 2); else if (bone) dg.rotation.set(0, a, 0); else dg.rotation.set(-Math.PI / 2, 0, a);
           dg.scale.setScalar(dg.userData.s0);
           dg.traverse((o) => { if (o.userData.shineMat) (o as THREE.Mesh).material = o.userData.shineMat; });
           dg.userData.inHand = false;

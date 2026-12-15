@@ -2,9 +2,8 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { EffectComposer, N8AO, ToneMapping } from "@react-three/postprocessing";
+import { EffectComposer, N8AO } from "@react-three/postprocessing";
 import { Stats } from "@react-three/drei";
-import { ToneMappingMode } from "postprocessing";
 import House from "./House";
 import Player from "./Player";
 import Hands from "./Hands";
@@ -83,7 +82,6 @@ export default function Game() {
         <Hands />
         <EffectComposer multisampling={0}>
           <N8AO halfRes aoRadius={0.6} distanceFalloff={1} intensity={2.6} color="#3a2416" />
-          <ToneMapping mode={ToneMappingMode.NEUTRAL} />
           <Cartoon />
         </EffectComposer>
       </Canvas>

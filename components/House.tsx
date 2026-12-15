@@ -584,7 +584,7 @@ export default function House() {
       const hg = torch ? [1.2, -0.8, 0.17, -0.17, -0.42] : [1.2, 0, 0.17, -0.17, -0.42];
       vacG.set(hg[2], hg[3], hg[4]);
       gripHand(game.handLocal, hBx.set(0, Math.sin(hg[0]), -Math.cos(hg[0])), hBy.set(Math.cos(hg[1]), Math.sin(hg[1]), 0), vacG);
-      if (torch) heldIt.makeRotationX(-Math.PI / 2).setPosition(vacG.x, vacG.y, vacG.z - 0.03);
+      if (torch) heldIt.makeRotationX(-Math.PI / 2).setPosition(vacG.x + 0.01, vacG.y + 0.03, vacG.z - 0.01);
       else {
         heldIt.makeRotationFromQuaternion(heldQ.setFromUnitVectors(DOWN, hBx.set(0.25, Math.sin(hg[0]), -Math.cos(hg[0])).normalize())).multiply(heldS.makeRotationY(Math.PI / 2));
         heldIt.setPosition(vacG.x + hBx.x * 0.02, vacG.y + hBx.y * 0.02, vacG.z + hBx.z * 0.02);

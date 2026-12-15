@@ -24,7 +24,7 @@ type Door = {
 
 type Drawer = { knob: THREE.Object3D; ang?: number; at?: number; group: THREE.Group; out?: THREE.Vector3; t: number; target: number; mid: THREE.Vector3; closed: number; idx: number[] };
 
-type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; mobile: THREE.Group; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; fridge: { low: THREE.Object3D; high: THREE.Object3D }; dispose: () => void };
+type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; mobile: THREE.Group; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; fridge: { low: THREE.Object3D; high: THREE.Object3D }; vase: { mesh: THREE.Mesh; shards: THREE.Mesh[]; label: THREE.Mesh; bowl: THREE.Object3D }; dispose: () => void };
 
 function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
   const buckets = new Map<string, { mat: THREE.Material; mesh: THREE.Mesh; geos: THREE.BufferGeometry[] }>();
@@ -73,6 +73,26 @@ const SEATS = [
   { x: planX(300), z: planZ(282) + 0.08, L: 0.22, D: 0.2, sit: 0, wc: true },
 ].map((q) => ({ ...q, box: new THREE.Box3(new THREE.Vector3(q.x - q.D, 0.06, q.z - q.L), new THREE.Vector3(q.x + q.D, 0.85, q.z + q.L)) }));
 let seatI = 0;
+const vaseBox = new THREE.Box3();
+const floorRay = new THREE.Raycaster();
+const hud = new THREE.Scene();
+const flatQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0.7, 0));
+const dirL = new THREE.DirectionalLight(0xffffff, 2.2);
+let dot: THREE.Texture | null = null;
+const dotTex = () => {
+  if (dot) return dot;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 64;
+  const g = cv.getContext("2d")!;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,255,255,1)");
+  gr.addColorStop(0.5, "rgba(255,255,255,0.8)");
+  gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  dot = new THREE.CanvasTexture(cv);
+  return dot;
+};
 const sofaMid = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
@@ -85,6 +105,31 @@ export default function House() {
   const stool = useRef({ pending: 0, heldAt: 0, sv: 0, box: new THREE.Box3(), held: false, idx: [] as number[], meshes: [] as THREE.Object3D[], dist: 0.5, ang: 0, mid: new THREE.Vector3(), closed: 0 });
   const waiting = useRef<{ d: Door; since: number } | null>(null);
   const pendDrawer = useRef<{ d: Drawer; since: number } | null>(null);
+  const floorAt = (x: number, z: number) => {
+    floorRay.set(tmpV.set(x, 0.5, z), DOWN);
+    const h = floorRay.intersectObjects(scene.children, true).find((i) => { const mt = (i.object as THREE.Mesh).material as THREE.Material; return i.object.visible && (i.object as THREE.Mesh).isMesh && !i.object.userData.noCollide && !Array.isArray(mt) && mt.visible && !(mt as THREE.ShaderMaterial).isShaderMaterial; });
+    return h ? h.point.y + 0.002 : 0.062;
+  };
+  const hudIcon = useRef<THREE.Mesh | null>(null);
+  useFrame((state, delta) => {
+    const ic = hudIcon.current;
+    if (!ic || game.menu > 0.5 || !game.started) return;
+    const { width: w, height: h } = state.size;
+    ic.position.set(1 - (2 * 42) / w, -1 + (2 * 144) / h, 0.5).unproject(camera).sub(camera.position).normalize().multiplyScalar(0.25).add(camera.position);
+    ic.quaternion.copy(camera.quaternion);
+    const tt = state.clock.elapsedTime;
+    ic.rotateZ(-0.38);
+    ic.rotateY(-1.62 + Math.sin(tt * 0.8) * 0.15);
+    ic.scale.setScalar(((36 / h) * 0.35 * 0.5) / ic.geometry.boundingSphere!.radius);
+    dirL.position.copy(camera.position).add(tmpV.set(0.3, 1, 0.5));
+    dirL.target.position.copy(ic.position);
+    dirL.target.updateMatrixWorld();
+    gl.autoClear = false;
+    gl.clearDepth();
+    gl.render(hud, camera);
+    gl.autoClear = true;
+  }, 3);
+  const vaseSim = useRef({ state: 0, t: 0, spin: 0, dir: new THREE.Vector3(), axis: new THREE.Vector3(), vel: new THREE.Vector3(), lab: null as null | { v: THREE.Vector3; w: THREE.Vector3; q: THREE.Quaternion; rest: number }, ash: null as null | { grains: { pts: THREE.Points; vel: Float32Array }; dust: { pts: THREE.Points; vel: Float32Array }; pile: THREE.Mesh; t: number; y: number } });
   const tools = useRef({ ray: new THREE.Raycaster(), dir: new THREE.Vector3(), doorMeshes: [] as THREE.Object3D[], hitMeshes: [] as THREE.Object3D[] });
 
   useLayoutEffect(() => {
@@ -138,8 +183,15 @@ export default function House() {
         st.meshes.push(o);
       }
     });
-    tools.current.hitMeshes = [...tools.current.doorMeshes, ...drawerMeshes, ...st.meshes];
+    c.vase.mesh.userData.vase = true;
+    tools.current.hitMeshes = [...tools.current.doorMeshes, ...drawerMeshes, ...st.meshes, c.vase.mesh];
     const skip = new Set(tools.current.hitMeshes);
+    c.vase.shards.forEach((o) => { skip.add(o); o.geometry.computeBoundingSphere(); });
+    const icon = new THREE.Mesh(c.vase.shards[4].geometry, c.vase.mesh.material);
+    icon.geometry.computeBoundingSphere();
+    hud.add(icon, new THREE.AmbientLight(0xffffff, 1.4), dirL);
+    hudIcon.current = icon;
+    skip.add(c.vase.label);
     c.mobile.traverse((o) => skip.add(o));
     const merged = mergeStatic(added, skip);
     scene.add(merged);
@@ -197,7 +249,7 @@ export default function House() {
     if (hit) {
       const d0 = hit.distance;
       const blockers = game.colliders.filter((m, i) => !m.userData.door && !m.userData.drawer && !m.userData.stool && game.boxes[i].distanceToPoint(camera.position) < d0 && ray.ray.intersectsBox(game.boxes[i]));
-      if (ray.intersectObjects(blockers, false).some((b) => b.distance < d0 - 0.02)) hit = undefined;
+      if (ray.intersectObjects(blockers, false).some((b) => b.distance < d0 - (hit!.object.userData.shard ? 0.1 : 0.02))) hit = undefined;
     }
     const hd = hit?.object.userData.drawer as Drawer | undefined;
     if (hd && (camera.position.x - hd.mid.x) * Math.sin(hd.closed) + (camera.position.z - hd.mid.z) * Math.cos(hd.closed) < 0) hit = undefined;
@@ -205,6 +257,19 @@ export default function House() {
     const drw = hit?.object.userData.drawer as Drawer | undefined;
     const st = stool.current;
     const onStool = !!hit?.object.userData.stool;
+    const vs = vaseSim.current;
+    const onVase = !!hit?.object.userData.vase && !vs.state;
+    let shardHit = null as THREE.Object3D | null;
+    if (vs.state >= 2) {
+      let best = REACH;
+      for (const sh of c.vase.shards) {
+        if (!sh.visible || !sh.userData.rest) continue;
+        const r = Math.max(sh.geometry.boundingSphere!.radius, 0.04);
+        const d = camera.position.distanceTo(sh.position);
+        if (d < best && ray.ray.distanceSqToPoint(sh.position) < r * r) { best = d; shardHit = sh; }
+      }
+      if (shardHit && hit && hit.distance < best) shardHit = null;
+    }
     st.mid.copy(c.stool.position).setY(0.55);
     let sofaHit = false;
     if (!hit && !st.held && !game.crouch && !game.sit) {
@@ -220,11 +285,16 @@ export default function House() {
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.pending === undefined && active.current !== door && waiting.current?.d !== door);
     if (st.held || onStool) game.hint = game.locked;
+    if (onVase || shardHit) game.hint = free;
     if ((sofaHit && free) || (peekHit && free) || game.sit || game.peek) game.hint = game.locked;
-    game.hintText = game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
+    game.hintText = game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
     game.hintOff = !!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1);
     if (game.hint && !looked && (sofaHit || game.sit || peekHit || game.peek)) {
       if (game.sit || game.peek) game.hintPos.set(0, -0.7, 0); else if (peekHit) game.hintPos.copy(tmpV).setY(Math.max(tmpV.y, 0.3)).project(camera); else game.hintPos.copy(sofaMid).project(camera);
+      game.hintTilt[0] = game.hintTilt[1] = 0;
+    }
+    if (game.hint && (onVase || shardHit)) {
+      if (shardHit) game.hintPos.copy(shardHit.position).setY(shardHit.position.y + 0.12).project(camera); else game.hintPos.copy(c.vase.mesh.position).setY(c.vase.mesh.position.y + 0.3).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
     }
     if (game.hint && looked) {
@@ -314,6 +384,23 @@ export default function House() {
         game.holding = false;
         st.meshes.forEach((o) => { o.userData.held = false; o.castShadow = true; });
         gl.shadowMap.needsUpdate = true;
+      } else if (shardHit && free) {
+        shardHit.visible = false;
+        shardHit.position.y = -10;
+        game.shards++;
+        game.poke = performance.now();
+        gl.shadowMap.needsUpdate = true;
+      } else if (onVase && free) {
+        const m = c.vase.mesh;
+        const dx = camera.position.x - m.position.x, dz = camera.position.z - m.position.z, dl = Math.hypot(dx, dz) || 1;
+        vs.dir.set(dx / dl, 0, dz / dl);
+        vs.axis.set(vs.dir.z, 0, -vs.dir.x);
+        vs.state = 1;
+        m.attach(c.vase.label);
+        vs.vel.copy(vs.dir).multiplyScalar(0.7);
+        vs.spin = 0;
+        vs.t = 0;
+        game.poke = performance.now();
       } else if (onStool && free && !st.pending) {
         const sp = c.stool.position, r = c.stool.rotation.y;
         const side = Math.round(wrap(Math.atan2(feet.x - sp.x, feet.z - sp.z) - r) / (Math.PI / 2)) * (Math.PI / 2);
@@ -401,6 +488,161 @@ export default function House() {
       game.holding = true;
       st.meshes.forEach((o) => { o.userData.held = true; o.castShadow = false; });
       gl.shadowMap.needsUpdate = true;
+    }
+    if (vs.state === 1) {
+      const m = c.vase.mesh;
+      vs.t += delta;
+      vs.spin = Math.min(vs.spin + delta * 9, 5);
+      m.rotateOnWorldAxis(vs.axis, vs.spin * delta);
+      m.position.addScaledVector(vs.vel, delta);
+      if (vs.t > 0.18) vs.vel.y -= 9.8 * delta;
+      gl.shadowMap.needsUpdate = true;
+      if (m.position.y < 0.1) {
+        vs.state = 2;
+        m.visible = false;
+        m.updateMatrixWorld();
+        c.vase.shards.forEach((sh, i) => {
+          const cc = sh.userData.c as THREE.Vector3;
+          sh.position.copy(cc).applyMatrix4(m.matrixWorld);
+          sh.quaternion.copy(m.quaternion);
+          sh.visible = true;
+          const rx = sh.position.x - m.position.x, rz = sh.position.z - m.position.z, rl = Math.hypot(rx, rz) || 1;
+          const sp = 0.35 + ((i * 7) % 5) * 0.12;
+          sh.userData.v = new THREE.Vector3((rx / rl) * sp + vs.dir.x * 0.3, 0.5 + ((i * 3) % 4) * 0.2, (rz / rl) * sp + vs.dir.z * 0.3);
+          sh.userData.w = new THREE.Vector3(Math.sin(i * 2.1) * 9, Math.cos(i * 1.7) * 9, Math.sin(i * 3.3) * 9);
+          sh.userData.rest = false;
+          sh.userData.fy = undefined;
+        });
+        const vol = (o: THREE.Mesh) => o.geometry.boundingBox!.getSize(tmpV).toArray().reduce((a, b) => a * b, 1);
+        const tiny = c.vase.shards.reduce((a, b) => (vol(b) < vol(a) ? b : a));
+        const bw = c.vase.bowl.getWorldPosition(new THREE.Vector3());
+        const T = 0.6;
+        bw.y += 0.022;
+        tiny.userData.v = new THREE.Vector3((bw.x - tiny.position.x) / T, (bw.y - tiny.position.y + 4.9 * T * T) / T, (bw.z - tiny.position.z) / T);
+        tiny.userData.fy = bw.y;
+        tiny.userData.bowl = true;
+        tiny.userData.tb = T;
+        tiny.userData.to = bw;
+        const sofa = c.vase.shards.filter((o) => o !== tiny).reduce((a, b) => (vol(b) < vol(a) ? b : a));
+        const sf = new THREE.Vector3(planX(566), 0.08, planZ(334)), Ts = 0.9;
+        sofa.userData.v = new THREE.Vector3((sf.x - sofa.position.x) / Ts, (sf.y - sofa.position.y + 4.9 * Ts * Ts) / Ts, (sf.z - sofa.position.z) / Ts);
+        sofa.userData.tb = Ts;
+        sofa.userData.to = sf;
+        sofa.userData.bowl = true;
+        sofa.userData.slide = new THREE.Vector3(planX(600), 0.062 + sofa.geometry.boundingBox!.getSize(tmpV).z / 2, planZ(330));
+        const lb = c.vase.label;
+        scene.attach(lb);
+        vs.lab = { v: new THREE.Vector3(vs.dir.x * 1.1, 1.2, vs.dir.z * 1.1), w: new THREE.Vector3(2, 5, 3), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * 6.28, Math.PI / 2, "YXZ")), rest: 0 };
+        const at = m.position.clone();
+        at.y = floorAt(at.x, at.z) + 0.01;
+        const mk = (n: number, col: number, size: number, op: number) => {
+          const pos = new Float32Array(n * 3), vel = new Float32Array(n * 3);
+          for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2, r = Math.random() * 0.06;
+            pos.set([at.x + Math.cos(a) * r, at.y + Math.random() * 0.08, at.z + Math.sin(a) * r], i * 3);
+            const sp = 0.2 + Math.random() * (op < 1 ? 0.5 : 1.1);
+            vel.set([Math.cos(a) * sp + vs.dir.x * 0.3, 0.2 + Math.random() * (op < 1 ? 0.7 : 1.3), Math.sin(a) * sp + vs.dir.z * 0.3], i * 3);
+          }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+          const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: col, size, map: dotTex(), alphaTest: op < 1 ? 0.01 : 0.4, transparent: op < 1, opacity: op, depthWrite: op >= 1 }));
+          pts.frustumCulled = false;
+          scene.add(pts);
+          return { pts, vel };
+        };
+        const pileShape = new THREE.Shape();
+        for (let i = 0; i <= 28; i++) {
+          const a = (i / 28) * Math.PI * 2, r = 0.13 * (0.75 + 0.25 * Math.sin(a * 3 + 1) * Math.cos(a * 5));
+          if (i) pileShape.lineTo(Math.cos(a) * r, Math.sin(a) * r); else pileShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        const pile = new THREE.Mesh(new THREE.ShapeGeometry(pileShape), new THREE.MeshStandardMaterial({ color: 0x625e5a, roughness: 1 }));
+        pile.rotation.x = -Math.PI / 2;
+        pile.position.set(at.x + vs.dir.x * 0.08, at.y - 0.008, at.z + vs.dir.z * 0.08);
+        pile.scale.setScalar(0.01);
+        pile.receiveShadow = true;
+        scene.add(pile);
+        vs.ash = { grains: mk(70, 0x5a5652, 0.01, 1), dust: mk(50, 0xa29c94, 0.05, 0.5), pile, t: 0, y: at.y - 0.006 };
+      }
+    } else if (vs.state === 2) {
+      let moving = false;
+      c.vase.shards.forEach((sh) => {
+        if (sh.userData.rest) return;
+        moving = true;
+        const v = sh.userData.v as THREE.Vector3, w = sh.userData.w as THREE.Vector3;
+        v.y -= 9.8 * delta;
+        sh.position.addScaledVector(v, delta);
+        const wl = w.length();
+        if (wl > 0.01) sh.rotateOnWorldAxis(tmpV.copy(w).divideScalar(wl), wl * delta);
+        if (!sh.userData.bowl && sh.position.x < planX(400)) { sh.position.x = planX(400); v.x = Math.abs(v.x) * 0.3; }
+        sh.updateMatrixWorld();
+        vaseBox.setFromObject(sh, true);
+        if (sh.userData.bowl) {
+          sh.userData.tb -= delta;
+          if (sh.userData.tb <= 0) {
+            const sl = sh.userData.slide as THREE.Vector3 | undefined;
+            if (!sl) { sh.position.copy(sh.userData.to); sh.userData.rest = true; return; }
+            w.set(0, 0, 0);
+            v.set(0, 0, 0);
+            sh.quaternion.slerp(flatQ, Math.min(1, delta * 12));
+            sh.position.lerp(sl, Math.min(1, delta * 4));
+            if (sh.position.distanceTo(sl) < 0.01) { sh.position.copy(sl); sh.quaternion.copy(flatQ); sh.userData.rest = true; }
+            return;
+          }
+          return;
+        }
+        if (sh.userData.fy === undefined && vaseBox.min.y < 0.3) sh.userData.fy = floorAt(sh.position.x, sh.position.z);
+        const fy = (sh.userData.fy as number | undefined) ?? 0.062;
+        if (vaseBox.min.y < fy) {
+          sh.position.y += fy - vaseBox.min.y;
+          if (sh.userData.bowl) { v.set(0, 0, 0); w.set(0, 0, 0); sh.userData.rest = true; return; }
+          v.y = Math.abs(v.y) * 0.28;
+          v.x *= 0.55;
+          v.z *= 0.55;
+          w.multiplyScalar(0.45);
+          if (v.y < 0.25 && Math.hypot(v.x, v.z) < 0.08) sh.userData.rest = true;
+        }
+      });
+      gl.shadowMap.needsUpdate = true;
+      if (!moving) vs.state = 3;
+    }
+    const lab = vs.lab;
+    if (lab && lab.rest < 1) {
+      const lb = c.vase.label;
+      if (!lab.rest && lb.position.y > 0.12) {
+        lab.v.y -= 9.8 * delta;
+        lab.v.multiplyScalar(Math.exp(-delta * 1.5));
+        lb.position.addScaledVector(lab.v, delta);
+        lb.rotateOnWorldAxis(tmpV.copy(lab.w).normalize(), lab.w.length() * delta);
+        if (lb.position.x < planX(402)) lb.position.x = planX(402);
+      } else {
+        lab.rest = Math.min(1, lab.rest + delta * 3.5);
+        lb.position.y += (-0.06 - lb.position.y) * Math.min(1, delta * 10);
+        lb.quaternion.slerp(lab.q, Math.min(1, delta * 10));
+        if (lab.rest >= 1) { lb.position.y = -0.06; lb.quaternion.copy(lab.q); }
+      }
+    }
+    const ash = vs.ash;
+    if (ash && ash.t < 6) {
+      ash.t += delta;
+      ash.pile.scale.setScalar(Math.min(1, 0.01 + ash.t * 1.6));
+      ([[ash.grains, 9.8, 0.4], [ash.dust, 0.5, 2.2]] as const).forEach(([sys, grav, drag]) => {
+        const pa = sys.pts.geometry.attributes.position as THREE.BufferAttribute, p = pa.array as Float32Array, v = sys.vel;
+        const k = Math.exp(-drag * delta);
+        for (let i = 0; i < p.length; i += 3) {
+          if (p[i + 1] <= ash.y && v[i + 1] === 0) continue;
+          v[i] *= k;
+          v[i + 2] *= k;
+          v[i + 1] = v[i + 1] * k - grav * delta;
+          p[i] += v[i] * delta;
+          p[i + 1] += v[i + 1] * delta;
+          p[i + 2] += v[i + 2] * delta;
+          if (p[i] < planX(399)) { p[i] = planX(399); v[i] = 0; }
+          if (p[i + 1] < ash.y) { p[i + 1] = ash.y; v[i] = v[i + 1] = v[i + 2] = 0; }
+        }
+        pa.needsUpdate = true;
+      });
+      (ash.dust.pts.material as THREE.PointsMaterial).opacity = 0.55 * Math.max(0, 1 - ash.t / 3.5);
+      if (ash.t >= 3.5) ash.dust.pts.visible = false;
     }
     if (st.held) {
       const ox = c.stool.position.x, oz = c.stool.position.z, oy = c.stool.rotation.y;

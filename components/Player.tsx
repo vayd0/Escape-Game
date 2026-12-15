@@ -14,7 +14,7 @@ const KEYS: Record<string, [number, number]> = {
   KeyD: [1, 0], ArrowRight: [1, 0],
 };
 
-const RAY_HEIGHTS = [0.4, 0.62, 0.72, 0.85, 1.0];
+const RAY_HEIGHTS = [0.4, 0.5, 0.55, 0.62, 0.72, 0.85, 1.0];
 const CROUCH_RAYS = [0.35, 0.5];
 const UP = new THREE.Vector3(0, 1, 0);
 

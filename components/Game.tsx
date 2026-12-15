@@ -57,6 +57,21 @@ function Hint() {
   );
 }
 
+function Shards() {
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let id = 0;
+    const tick = () => {
+      el.current!.textContent = `${game.shards}/12`;
+      el.current!.style.opacity = game.started && game.menu < 0.5 ? "1" : "0";
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return <div ref={el} className="shards" />;
+}
+
 export default function Game() {
   const [locked, setLocked] = useState(false);
   const [sketch, setSketch] = useState(true);
@@ -126,6 +141,7 @@ export default function Game() {
         </EffectComposer>
       </Canvas>
       <Hint />
+      <Shards />
       <svg className="inv" viewBox="0 0 1401 438" aria-hidden>
         <path d="M0 324.534V100.638C0 61.3707 30.2873 28.7511 69.4464 25.8435L330.505 6.4595C376.282 3.06052 414.344 41.2113 410.84 86.9798L389.984 359.347C386.723 401.941 348.596 433.213 306.187 428.077L65.9838 398.99C28.3247 394.43 0 362.468 0 324.534Z" />
         <path d="M913.966 339.551L887.445 82.5513C883.499 44.3138 851.282 15.25 812.841 15.25H588.159C549.718 15.25 517.501 44.3138 513.555 82.5514L487.034 339.551C482.47 383.783 517.172 422.25 561.638 422.25H839.362C883.828 422.25 918.53 383.783 913.966 339.551Z" />

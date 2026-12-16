@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, N8AO } from "@react-three/postprocessing";
-import { Stats, useProgress } from "@react-three/drei";
+import { useProgress } from "@react-three/drei";
 import { SOUNDS } from "@/lib/soundList";
 import { VOICES } from "@/lib/voices";
 import House from "./House";
@@ -547,7 +547,6 @@ export default function Game() {
         <FpsCap />
         <Player spawn={[4.5, 0.06, 0]} yaw={Math.PI / 2} />
         <Menu />
-        <Stats />
         <House />
         <Space />
         <Fight />

@@ -118,7 +118,7 @@ export default function Space() {
     fig: null as THREE.Group | null, body: null as THREE.Object3D | null,
     legs: [] as THREE.Object3D[], arms: [] as THREE.Object3D[],
     goal: new THREE.Vector3(), cam: { value: new THREE.Vector3() },
-    p: new THREE.Vector3(), v: new THREE.Vector3(), f: new THREE.Vector3(1, 0, 0), face: new THREE.Vector3(1, 0, 0), dir: new THREE.Vector3(), cf: new THREE.Vector3(1, 0, 0), shot: new THREE.Vector3(), qs: new THREE.Quaternion(), n0: new THREE.Vector3(0, 1, 0), qn: new THREE.Quaternion(),
+    p: new THREE.Vector3(), v: new THREE.Vector3(), f: new THREE.Vector3(1, 0, 0), face: new THREE.Vector3(1, 0, 0), dir: new THREE.Vector3(), cf: new THREE.Vector3(1, 0, 0), c1: new THREE.Vector3(), c2: new THREE.Vector3(), shot: new THREE.Vector3(), qs: new THREE.Quaternion(), n0: new THREE.Vector3(0, 1, 0), qn: new THREE.Quaternion(),
     giant: null as THREE.Mesh | null, src: null as THREE.Object3D | null, n: new THREE.Vector3(0, 1, 0),
     cp: new THREE.Vector3(), cu: new THREE.Vector3(0, 1, 0),
     q0: new THREE.Quaternion(), p0: new THREE.Vector3(),
@@ -314,7 +314,7 @@ export default function Space() {
     }
     const near = r.ground && r.p.distanceTo(r.goal) < 1.1;
     const held = near && r.keys.has(binds.interact);
-    r.hold = held ? r.hold + dt / 1.1 : Math.max(0, r.hold - dt * 2);
+    r.hold = held ? r.hold + dt / 1.8 : Math.max(0, r.hold - dt * 2);
     if (near) {
       game.hint = true;
       game.hintText = "Maintenir pour ramasser";
@@ -501,8 +501,13 @@ export default function Space() {
 
   function camAt(out: THREE.Vector3) {
     const r = s.current;
-    const d = 1.9 - 0.85 * (r.got >= 0 ? 1 : r.hold);
-    return out.copy(r.p).addScaledVector(r.cf, -d * Math.cos(r.pitch)).addScaledVector(r.cu, d * Math.sin(r.pitch) + 0.15);
+    const h = r.got >= 0 ? 1 : r.hold, e = h * h * (3 - 2 * h);
+    r.c1.copy(r.cf).negate();
+    r.c2.copy(r.face).applyAxisAngle(r.cu, 0.55);
+    const ang = Math.atan2(r.c1.clone().cross(r.c2).dot(r.cu), r.c1.dot(r.c2));
+    r.c1.applyAxisAngle(r.cu, ang * e + (r.got >= 0 ? r.got * 1.4 : 0));
+    const d = 1.9 + (0.75 - 1.9) * e - (r.got >= 0 ? r.got * 0.4 : 0), pt = r.pitch + (0.18 - r.pitch) * e;
+    return out.copy(r.p).addScaledVector(r.c1, d * Math.cos(pt)).addScaledVector(r.cu, d * Math.sin(pt) + 0.15 + 0.12 * e);
   }
 
   function follow(dt: number) {
@@ -513,7 +518,9 @@ export default function Space() {
     r.cf.addScaledVector(r.cu, -r.cf.dot(r.cu)).normalize();
     r.cp.lerp(camAt(r.b), 1 - Math.exp(-dt * 14));
     camera.position.copy(r.cp);
-    r.b.copy(r.p).addScaledVector(r.cu, 0.35).lerp(r.goal, 0.4 * (r.got >= 0 ? 1 : r.hold));
+    const h = r.got >= 0 ? 1 : r.hold;
+    r.c2.copy(r.p).add(r.goal).multiplyScalar(0.5).addScaledVector(r.cu, 0.12);
+    r.b.copy(r.p).addScaledVector(r.cu, 0.35).lerp(r.c2, h * h * (3 - 2 * h));
     r.m.lookAt(r.cp, r.b, r.cu);
     camera.quaternion.setFromRotationMatrix(r.m);
   }

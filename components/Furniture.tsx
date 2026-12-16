@@ -48,6 +48,7 @@ function Model({ id, at, y = FLOOR, r = 0, s = 1, solid = true, tint, plain }: I
   const { scene } = useGLTF(m(id));
   const obj = useMemo(() => {
     const o = scene.clone(true);
+    o.name = id;
     o.traverse((c) => {
       const mesh = c as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -72,8 +73,9 @@ function Model({ id, at, y = FLOOR, r = 0, s = 1, solid = true, tint, plain }: I
 
   useLayoutEffect(() => {
     gl.shadowMap.needsUpdate = true;
-    if (!solid) return;
     obj.updateMatrixWorld(true);
+    obj.traverse((c) => { c.matrixAutoUpdate = false; });
+    if (!solid) return;
     const box = new THREE.Box3().setFromObject(obj);
     const proxy = new THREE.Mesh(new THREE.BoxGeometry(...box.getSize(new THREE.Vector3()).toArray()), hidden);
     box.getCenter(proxy.position);

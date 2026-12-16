@@ -188,7 +188,7 @@ export default function Fight() {
       r.jump = r.fire = false;
       return;
     }
-    if (r.ph === "intro" && r.t > DARK) { r.it = Math.min(1, r.it + dt / INTRO); if (!r.said && r.it > 0.7) { r.said = true; voice.play("VO-69", "high"); } if (r.it >= 1) { r.ph = "fight"; r.ft = 0; } }
+    if (r.ph === "intro" && r.t > DARK) { r.it = Math.min(1, r.it + dt / INTRO); if (!r.said && r.it > 0.7) { r.said = true; voice.play("VO-69", "high"); } if (r.it >= 1) { r.ph = "fight"; r.ft = 0; sfx("combat/fight", 0.9); } }
     if (r.ph === "fight") r.ft += dt;
     const live = r.ph === "fight" || r.ph === "loot";
     game.fightMsg = r.ph === "fight" && r.ft < 1.3 ? "FIGHT !" : r.ph === "ko" && r.kt < 2.4 ? "K.O." : "";
@@ -379,7 +379,7 @@ export default function Fight() {
         r.etT = Math.min(1.1, r.etT + 0.35 + weak * 0.5);
         r.ex -= 0.012 + weak * 0.025;
         r.ew = -1;
-        if (game.ehp <= 0) { r.ph = "ko"; r.kt = 0; r.down = 99; sfx("combat/ko", 0.8); }
+        if (game.ehp <= 0) { r.ph = "ko"; r.kt = 0; r.down = 99; sfx("combat/ko", 0.8); sfx("combat/ko_voix", 0.9); }
       } else if (b.m.position.y < Y0 || b.m.position.x < XMIN - 0.15) { b.on = false; b.m.visible = false; b.trail!.forEach((t) => { t.visible = false; }); if (b.m.position.y < Y0) spark(b.m.position, 0x5fe8ff, 0.8); }
     }
     for (const st of r.sticks) {
@@ -396,7 +396,7 @@ export default function Fight() {
         voice.random(["VO-113a", "VO-113b"], "low");
         r.flinch = 0.25;
         r.px += 0.03;
-        if (game.fhp < 0.25) r.heal = true;
+        if (game.fhp < 0.25 && !r.heal) { r.heal = true; sfx("objet/boire_gorgees", 0.7); }
       } else if (st.m.position.x > XMAX + 0.15) { st.on = false; st.m.visible = false; }
     }
     for (const p of r.sparks) {

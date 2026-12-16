@@ -51,7 +51,7 @@ export default function Lose() {
     }
     s.t += dt;
     const t = s.t, LOOK0 = 0.75, T0 = 3.4, runT = s.len / RUN, T1 = T0 + runT;
-    const TURN = T1 + 0.5, CLOSE = TURN + 0.1, BACK = CLOSE + 1.0, LEAN = BACK + 0.8;
+    const TURN = T1 + 0.5, CLOSE = TURN + 0.1, BACK = CLOSE + 1.0, LEAN = BACK + 0.4 + L.path[L.path.length - 1].distanceTo(L.lean) * 0.6;
     if (t > 0.6 && !s.car) { s.car = true; sfx("ambiance/voiture", 1.6); }
     let yawT = s.yaw, pitchT = 0, bob = 0, slide = 0;
     const P = s.p, end = L.path[L.path.length - 1];

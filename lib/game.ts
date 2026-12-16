@@ -1,4 +1,4 @@
-import { Matrix4, Vector3, type Box3, type Object3D, type Quaternion } from "three";
+import { Matrix4, Vector3, type Box3, type Object3D, type Quaternion, type SpotLight } from "three";
 
 export const CHILD = {
   height: 0.95,
@@ -21,6 +21,13 @@ export const game = {
   poke: 0,
   pocket: -1e9,
   mini: "",
+  gluePh: "" as "" | "build" | "glue",
+  fly: false,
+  help: [] as { icons: string[]; text: string }[],
+  miceModel: null as null | Object3D,
+  drunk: 0,
+  drunkLeft: 0,
+  torchLight: null as null | SpotLight,
   handW: new Matrix4(),
   feet: new Vector3(),
   spawn: new Vector3(4.5, 0.06, 0),
@@ -64,6 +71,11 @@ export const game = {
   spaceDone: false,
   timeLeft: 900,
   ready: false,
+  loaded: false,
+  dusk: 0,
+  squat: 0,
+  menuReady: false,
+  shardsPlaced: false,
   end: "",
   glueLit: 0,
   fightMsg: "",

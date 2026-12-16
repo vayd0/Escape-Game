@@ -37,10 +37,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .overlay.settings { pointer-events: auto; }
 .toggle.back { justify-content: center; }
 .game.in-menu .inv { opacity: 0; }
-.shards { position: fixed; z-index: 5; right: 110px; bottom: 130px; font: 400 32px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; pointer-events: none; transition: opacity 0.3s; }
+.shards { position: fixed; z-index: 5; right: 180px; bottom: 130px; font: 400 32px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; pointer-events: none; transition: opacity 0.3s; }
 .fade { position: fixed; inset: 0; z-index: 8; width: 100%; height: 100%; pointer-events: none; }
 .torch-hint { position: fixed; z-index: 5; left: 120px; top: 30px; display: flex; align-items: center; gap: 10px; font: 400 28px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
 .torch-hint img { height: 44px; }
+.glue-help { flex-direction: column; align-items: flex-start; gap: 12px; z-index: 32; }
+.glue-help div { display: flex; align-items: center; gap: 10px; }
+.glue-help img { height: 40px; }
 .lego { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 28px 0 40px; pointer-events: none; animation: lego-in 0.35s ease-out; user-select: none; }
 .lego button { pointer-events: auto; }
 .lego .toggle.back { position: absolute; left: 30px; bottom: 40px; }
@@ -111,5 +114,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .slot-keys .ring.on path { stroke-dashoffset: 0; }
 .headlamp { position: fixed; z-index: 5; left: 24px; top: 18px; display: flex; align-items: center; gap: 12px; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
 .headlamp svg { width: 78px; height: 62px; filter: drop-shadow(0 3px 0 rgba(0,0,0,0.35)); }
+.drunk-timer { position: fixed; z-index: 5; left: 112px; top: 44px; padding: 6px 10px; background: rgba(8,19,31,0.85); border: 3px solid #2e2880; border-radius: 12px 14px 11px 15px; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+.drunk-timer svg { display: block; }
+.drunk-timer .on { fill: #5dff9a; filter: drop-shadow(0 0 3px #5dff9a); }
+.drunk-timer .off { fill: rgba(93,255,154,0.08); }
+.drunk-timer rect { fill: #5dff9a; }
+.help-cap { display: inline-grid; place-items: center; min-width: 30px; height: 34px; padding: 0 8px; border: 3px solid #2e2880; border-radius: 9px 11px 8px 12px; background: #fce9d6; color: #2e2880; font: 400 22px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; box-sizing: border-box; }
 .headlamp span { font: 400 28px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.45); white-space: nowrap; transition: opacity 0.6s; }
 .game.in-menu .headlamp { opacity: 0 !important; }
+.loading-screen { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: #fff; transition: opacity 0.5s; }
+.loading-screen.hidden { opacity: 0; pointer-events: none; }
+.loading-screen object { width: min(100vw, 177.78vh); height: auto; aspect-ratio: 16 / 9; pointer-events: none; }

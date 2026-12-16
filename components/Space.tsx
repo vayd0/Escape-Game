@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { game } from "@/lib/game";
 import { voice } from "@/lib/voice";
 import { binds } from "@/lib/keys";
+import { sfx } from "@/lib/sfx";
 
 type Kind = "grass" | "sand" | "gas" | "candy" | "crystal";
 const O = new THREE.Vector3(0, -60, 0);
@@ -194,6 +195,7 @@ export default function Space() {
     const dt = Math.min(delta, 0.033), now = state.clock.elapsedTime;
     if (r.st === 0) {
       if (game.mini !== "space") return;
+      sfx("objet/fusee_decollage", 0.6, 1, 0, 4);
       r.st = 1;
       r.t = 0;
     }

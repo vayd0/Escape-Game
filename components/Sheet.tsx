@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { game } from "@/lib/game";
-import { saveVols, sfx, vols } from "@/lib/sfx";
+import { loop, saveVols, sfx, vols } from "@/lib/sfx";
 import { binds, keyLabel, saveBinds } from "@/lib/keys";
 
 const ROOMS: [string, number[][]][] = [
@@ -114,7 +114,7 @@ export default function Sheet() {
       hint.current!.style.top = `${view.hy * 100}%`;
       hcap.current!.textContent = keyLabel(binds.flip);
       tcap.current!.textContent = keyLabel(binds.sheet);
-      if (game.ready) {
+      if (game.ready && game.shardsPlaced) {
         const per = new Map<string, [number, number]>();
         for (const o of game.vaseShards) {
           if (!o.userData.room) { o.getWorldPosition(p); o.userData.room = roomOf(p); }
@@ -271,7 +271,7 @@ export function Sheet3D() {
     holder.add(flipper);
     flipper.add(front.mesh, back.mesh);
     holder.visible = false;
-    return { front, back, holder, flipper, show: false, k: 0, f: 0, drawn: "-", bdrawn: "-", held: false, drag: "", q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), ray: new THREE.Raycaster(), ndc: new THREE.Vector2() };
+    return { front, back, holder, flipper, pen: false, show: false, k: 0, f: 0, drawn: "-", bdrawn: "-", held: false, drag: "", q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), ray: new THREE.Raycaster(), ndc: new THREE.Vector2() };
   }, []);
 
   useEffect(() => {
@@ -335,7 +335,7 @@ export function Sheet3D() {
     g.setLineDash([]);
     g.font = `30px ${F}`;
     y += 14;
-    g.translate(200, 0);
+    g.translate(90, 0);
     view.rooms.forEach(([n, a, b], ri) => {
       const shard = SHARDS[ri % SHARDS.length].map(([px, py]) => [px, y + py] as [number, number]), off = a === b;
       g.save();
@@ -482,16 +482,17 @@ export function Sheet3D() {
     if (w.held && !hold) game.holding = false;
     w.held = hold;
     game.sheetHeld = hold;
-    if (!w.holder.visible) return;
+    if (!w.holder.visible) { if (w.pen) { w.pen = false; loop("objet/ecriture_crayon").set(0); } return; }
     let anim = false;
     if (k > 0.9 && f < 0.05) {
-      let budget = dt * 30;
+      let budget = dt * 65;
       for (const q of view.tasks) {
         const n = written.get(q.k) ?? 0;
         if (n < q.t.length) { const m = Math.min(q.t.length, n + budget); budget -= m - n; written.set(q.k, m); anim = true; if (budget <= 0) break; continue; }
         if (q.d && (struck.get(q.k) ?? 0) < 1) { struck.set(q.k, Math.min(1, (struck.get(q.k) ?? 0) + dt * 2)); anim = true; break; }
       }
     }
+    if (anim !== w.pen) { w.pen = anim; loop("objet/ecriture_crayon").set(anim ? 0.35 : 0); }
     if (anim || view.sig !== w.drawn) { w.drawn = view.sig; drawFront(); }
     const bs = view.sig + view.wait;
     if (f > 0.01 && bs !== w.bdrawn) { w.bdrawn = bs; drawBack(); }

@@ -86,7 +86,7 @@ export default function Glue() {
     ring: null as THREE.Points | null, hud: null as THREE.Group | null, sCount: null as ReturnType<typeof label> | null, gCount: null as ReturnType<typeof label> | null, last: "",
     pieces: [] as Piece[], ghost: null as THREE.Mesh | null, drag: null as Piece | null, plane: new THREE.Plane(), hitP: new THREE.Vector3(),
     lines: [] as { pts: THREE.Vector3[]; p: number; line: THREE.Points }[], flow: 0, nzQ: new THREE.Quaternion(), cur: null as null | { pts: THREE.Vector3[]; p: number; line: THREE.Points }, gy: 0.3, gLast: null as null | THREE.Vector3, tipS: new THREE.Vector3(), tipOn: false, beads: null as THREE.InstancedMesh | null, beadN: 0, nozzle: null as THREE.Object3D | null,
-    hold: false, ndc: new THREE.Vector2(), px: new THREE.Vector2(), cp: new THREE.Vector3(), ct: new THREE.Vector3(), lp0: new THREE.Vector3(), lq0: new THREE.Quaternion(),
+    hold: false, mat: null as THREE.Material | null, rot: false, rotX: 0, manual: -1e9, turn: new Set<string>(), ndc: new THREE.Vector2(), px: new THREE.Vector2(), cp: new THREE.Vector3(), ct: new THREE.Vector3(), lp0: new THREE.Vector3(), lq0: new THREE.Quaternion(),
     outs: [] as THREE.LineSegments[], squeeze: null as null | ReturnType<typeof loop>, stuck: false, w: new THREE.Vector3(), home: new THREE.Vector3(), orb: 0, orbT: 0, dv: new THREE.Vector3(), vg: null as THREE.Group | null, dc: new THREE.Vector3(), cpose: new THREE.Vector3(), held: new THREE.Vector3(), p1: new THREE.Vector3(), hd: new THREE.Vector3(), fwd: new THREE.Vector3(), dist: 1, lab: false, ray: new THREE.Raycaster(), a: new THREE.Vector3(), b: new THREE.Vector3(), q: new THREE.Quaternion(), m4: new THREE.Matrix4(), off: 0,
   });
 
@@ -211,6 +211,7 @@ export default function Glue() {
     r.cp.copy(camera.position);
     r.ct.copy(camera.position).add(camera.getWorldDirection(r.a));
     const mat = (v.mesh as THREE.Mesh).material as THREE.Material;
+    r.mat = mat;
     const ghost = new THREE.Mesh((v.mesh as THREE.Mesh).geometry, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, depthWrite: false }));
     ghost.position.copy(home);
     scene.add(ghost);
@@ -240,7 +241,7 @@ export default function Glue() {
 
   const face = () => {
     const r = s.current, left = r.pieces.filter((q) => !q.placed);
-    if (!left.length || left.some((q) => Math.cos(angOf(q) - r.orbT) > 0.35)) return;
+    if (!left.length || performance.now() - r.manual < 4000 || left.some((q) => Math.cos(angOf(q) - r.orbT) > 0.35)) return;
     let best = left[0], bd = Infinity;
     for (const q of left) { const d = Math.abs(wrapA(angOf(q) - r.orbT)); if (d < bd) { bd = d; best = q; } }
     r.orbT += wrapA(angOf(best) - r.orbT);
@@ -297,6 +298,14 @@ export default function Glue() {
     const down = (e: PointerEvent) => {
       if (game.mini !== "glue") return;
       ndc(e);
+      if (e.button === 2 && (r.ph === "build" || r.ph === "glue") && !r.drag && !r.hold) {
+        r.rot = true;
+        r.rotX = e.clientX;
+        r.manual = performance.now();
+        el.style.cursor = "ew-resize";
+        return;
+      }
+      if (e.button !== 0) return;
       if (r.ph === "build") {
         r.ray.setFromCamera(r.ndc, camera);
         const hit = r.ray.intersectObjects(r.pieces.filter((p) => !p.placed).map((p) => p.m), false)[0];
@@ -311,8 +320,18 @@ export default function Glue() {
       }
       if (r.ph === "glue") r.hold = true;
     };
-    const move = (e: PointerEvent) => { if (game.mini === "glue") ndc(e); };
-    const up = () => {
+    const move = (e: PointerEvent) => {
+      if (game.mini !== "glue") return;
+      ndc(e);
+      if (r.rot) { r.orbT += (e.clientX - r.rotX) * 0.008; r.rotX = e.clientX; r.manual = performance.now(); }
+    };
+    const up = (e: PointerEvent) => {
+      if (r.rot && e.button === 2) {
+        r.rot = false;
+        el.style.cursor = r.ph === "glue" ? "crosshair" : "grab";
+        return;
+      }
+      if (e.button !== 0) return;
       r.hold = false;
       const p = r.drag;
       if (!p) return;
@@ -330,16 +349,25 @@ export default function Glue() {
         p.snap = -1;
       }
     };
+    const TURN = ["KeyA", "KeyQ", "ArrowLeft", "KeyD", "ArrowRight"];
+    const ctx = (e: MouseEvent) => { if (game.mini === "glue") e.preventDefault(); };
+    const keyUp = (e: KeyboardEvent) => r.turn.delete(e.code);
     const key = (e: KeyboardEvent) => {
+      if (game.mini === "glue" && TURN.includes(e.code)) { r.turn.add(e.code); return; }
       if (e.code !== binds.interact || e.repeat || !r.near || !game.locked || game.mini || !game.ready || r.ph !== "idle") return;
       if (game.shards >= 15 && game.keys.includes("glue")) start();
-      else voice.play(game.shards < 15 ? "VO-120" : "VO-121", "normal");
+      else if (game.shards < 15) voice.random(["VO-05", "VO-14b"], "high");
+      else voice.play("VO-121", "high");
     };
     el.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("keydown", key);
+    window.addEventListener("keyup", keyUp);
+    el.addEventListener("contextmenu", ctx);
     return () => {
+      window.removeEventListener("keyup", keyUp);
+      el.removeEventListener("contextmenu", ctx);
       el.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
@@ -349,16 +377,11 @@ export default function Glue() {
 
   useFrame((_, dt) => {
     const r = s.current, v = game.vase;
+    game.gluePh = game.mini === "glue" && (r.ph === "build" || r.ph === "glue") ? r.ph : "";
     if (!v || !game.duel) return;
     if (!r.built && !v.mesh.visible) { r.built = true; build(); }
     if (!r.built) return;
     const home = r.home;
-    if (r.ph === "idle" && game.ready && game.locked && !game.cine && !game.mini && new URLSearchParams(location.search).get("complete") === "true") {
-      start();
-      r.pieces.forEach((p) => { p.placed = true; p.m.position.copy(p.slot); p.m.quaternion.identity(); p.m.scale.setScalar(1); p.out.visible = false; });
-      if (r.ghost) r.ghost.visible = false;
-      startCine();
-    }
     if (r.ph === "idle") {
       const d = camera.position.distanceTo(r.a.copy(home).setY(home.y + 0.3));
       r.near = d < 1.7 && !game.mini && !v.mesh.visible;
@@ -398,7 +421,11 @@ export default function Glue() {
     r.t += dt;
     if (r.ph === "build" || r.ph === "cine") gl.shadowMap.needsUpdate = true;
     const k = 1 - Math.exp(-dt * 3);
-    r.orb += (r.orbT - r.orb) * Math.min(1, dt * 2.5);
+    if (r.ph === "build" || r.ph === "glue") {
+      const dir = (r.turn.has("KeyA") || r.turn.has("KeyQ") || r.turn.has("ArrowLeft") ? 1 : 0) - (r.turn.has("KeyD") || r.turn.has("ArrowRight") ? 1 : 0);
+      if (dir) { r.orbT += dir * dt * 1.8; r.manual = performance.now(); }
+    } else r.turn.clear();
+    r.orb += (r.orbT - r.orb) * Math.min(1, dt * (performance.now() - r.manual < 300 ? 8 : 2.5));
     const dv = r.dv.set(Math.cos(r.orb), 0, Math.sin(r.orb));
     if (r.ph === "build") {
       r.b.copy(W).setY(W.y + 0.45);
@@ -502,7 +529,7 @@ export default function Glue() {
         }
         r.cur = r.hold ? nx : null;
       }
-      if (live.length && !(r.hold && r.cur) && !live.some((l) => l.pts.slice(l.p).some((q) => facing(q) > 0.35))) {
+      if (live.length && !(r.hold && r.cur) && performance.now() - r.manual > 4000 && !live.some((l) => l.pts.slice(l.p).some((q) => facing(q) > 0.35))) {
         let ba = 0, bd = Infinity;
         for (const l of live) for (const q of l.pts.slice(l.p)) { const a = wrapA(Math.atan2(q.z - W.z, q.x - W.x) - r.orbT); if (Math.abs(a) < bd) { bd = Math.abs(a); ba = a; } }
         r.orbT += ba;
@@ -553,7 +580,17 @@ export default function Glue() {
       const S = THREE.MathUtils.smoothstep, t = r.t, vg = r.vg!, F = r.fwd;
       const g = S(t, 0.3, 1.5);
       const sep = SEP + (1 - SEP) * g;
-      for (const p of r.pieces) { const c = p.m.userData.c as THREE.Vector3; p.m.position.set(c.x * sep, c.y, c.z * sep); }
+      for (const p of r.pieces) {
+        if (p.m.parent !== vg) vg.add(p.m);
+        p.m.visible = true;
+        p.m.frustumCulled = false;
+        p.m.layers.set(0);
+        p.m.scale.setScalar(1);
+        if (p.m.material !== r.mat && r.mat) p.m.material = r.mat;
+        const c = p.m.userData.c as THREE.Vector3;
+        p.m.position.set(c.x * sep, c.y, c.z * sep);
+        p.m.quaternion.identity();
+      }
       if (r.beads && t < 1.6) {
         const f = sep / (r.off || SEP);
         for (let i = 0; i < r.beadN; i++) { r.beads.getMatrixAt(i, r.m4); r.a.setFromMatrixPosition(r.m4).sub(W); r.a.x *= f; r.a.z *= f; r.m4.setPosition(r.a.add(W)); r.beads.setMatrixAt(i, r.m4); }
@@ -596,7 +633,9 @@ export default function Glue() {
       }
       if (grabLab) game.handle.copy(lb.position).addScaledVector(right, 0.02);
       if (t > 2.4 && !r.lab) { r.lab = true; sfx("objet/piece_pose", 0.5, 0.8); }
+      if (t > 9.15) game.blink = Math.max(game.blink, S(t, 9.15, 9.5));
       if (t > 9.6) {
+        game.blink = 1;
         r.ph = "done";
         game.holding = false;
         game.press = false;

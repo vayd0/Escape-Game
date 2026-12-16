@@ -418,6 +418,7 @@ export default function Menu() {
     anchor.current = { cx, fz, mid };
     view.current = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
     placeView();
+    game.menuReady = true;
   };
 
   useFrame((state, dt) => {
@@ -433,12 +434,13 @@ export default function Menu() {
       if (go.current >= 1) {
         go.current = 0;
         game.lockPending = false;
-        if (document.pointerLockElement) { game.locked = true; game.started = true; game.resume = false; } else game.lock();
+        game.started = true;
+        if (document.pointerLockElement) { game.locked = true; game.resume = false; } else game.lock();
         pend.current = performance.now();
       }
     }
     if (pend.current && (game.locked || performance.now() - pend.current > 1200)) {
-      if (!game.locked) game.fade = 0;
+      if (!game.locked) { game.fade = 0; game.resume = false; }
       pend.current = 0;
     }
     if (!cur.current) cur.current = { pos: v0.pos.clone(), quat: v0.quat.clone() };
@@ -455,7 +457,7 @@ export default function Menu() {
     const io = intro.current;
     if (io.t < 1 && !game.started) {
       if (!io.path) io.path = new THREE.CatmullRomCurve3([[900, 300], [790, 380], [720, 445]].map(([x, z]) => new THREE.Vector3(planX(x), 0, planZ(z))).concat([v0.pos.clone().setY(0)]), false, "centripetal");
-      io.t = Math.min(1, io.t + dt / 3.5);
+      io.t = game.loaded ? Math.min(1, io.t + dt / 3.5) : 0;
       const e = io.t * io.t * (3 - 2 * io.t);
       const hy = (u: number) => 1.1 + (v0.pos.y - 1.1) * u;
       io.path.getPointAt(e, cur.current.pos).setY(hy(e));

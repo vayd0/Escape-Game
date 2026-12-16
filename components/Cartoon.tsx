@@ -8,8 +8,21 @@ import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
 
 const frag = /* glsl */ `
 uniform float uDark;
+uniform float uDrunk;
 uniform float uSketch;
 uniform float uContrast;
+uniform float uWarm;
+vec3 film(vec3 c) {
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float sh = 1.0 - smoothstep(0.0, 0.45, l), hi = smoothstep(0.45, 1.0, l);
+  c += sh * vec3(-0.012, 0.004, 0.018) + hi * vec3(0.02, 0.008, -0.018);
+  l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(vec3(l), c, 1.08 - 0.1 * hi);
+  vec3 k = clamp(c, 0.0, 1.0);
+  c = k * k * (3.0 - 2.0 * k) * 0.18 + c * 0.82;
+  return max(c, 0.0);
+}
+vec3 grade(vec3 c, vec2 uv) { vec2 d = uv - 0.5; c = film(c); c *= mix(vec3(1.0), vec3(1.07, 0.95, 0.84), 0.12 + 0.55 * uWarm); return c * (1.0 - dot(d, d) * (0.12 + 0.45 * uWarm)); }
 vec3 contrast(vec3 c) { float k = 0.7 + uContrast * 0.6; return max((c - 0.42) * k + 0.42, 0.0); }
 uniform vec3 uInk;
 uniform vec3 uPaper;
@@ -38,10 +51,18 @@ vec3 samp(vec2 uv) { return neutral(texture2D(inputBuffer, uv).rgb); }
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 float lz(vec2 uv) { return -getViewZ(readDepth(uv)); }
 
+vec3 drunkMix(vec3 c, vec2 uv) {
+  if (uDrunk < 0.001) return c;
+  vec2 w = vec2(sin(uv.y * 7.0 + time * 1.8), cos(uv.x * 5.0 + time * 1.3)) * 0.007 * uDrunk;
+  vec2 g = vec2(sin(time * 1.1), cos(time * 0.8)) * 0.018 * uDrunk;
+  vec3 a = texture2D(inputBuffer, uv + w).rgb, b = texture2D(inputBuffer, uv + w + g).rgb;
+  return mix(mix(c, a, min(1.0, uDrunk * 2.0)), b, 0.4 * uDrunk);
+}
+
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
   if (uSketch < 0.5) {
     vec2 d0 = uv - 0.5;
-    outputColor = vec4(contrast(neutral(inputColor.rgb)) * (1.0 - dot(d0, d0) * 0.45) * (1.0 - uDark * 0.6), inputColor.a);
+    outputColor = vec4(grade(contrast(neutral(drunkMix(inputColor.rgb, uv))), uv) * (1.0 - dot(d0, d0) * 0.3) * (1.0 - uDark * 0.6), inputColor.a);
     return;
   }
   float px = resolution.y / 1080.0;
@@ -89,8 +110,9 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   c = mix(c, lineCol, ink);
 
   c = contrast(c);
+  if (uDrunk > 0.001) c = mix(c, contrast(samp(uv + vec2(sin(time * 1.1), cos(time * 0.8)) * 0.018 * uDrunk)), 0.4 * uDrunk);
   vec2 dv = uv - 0.5;
-  c *= 1.0 - dot(dv, dv) * 0.2;
+  c = grade(c, uv);
   c *= 1.0 - uDark * 0.6;
   outputColor = vec4(c, inputColor.a);
 }
@@ -103,8 +125,10 @@ class SketchEffect extends Effect {
       attributes: EffectAttribute.CONVOLUTION | EffectAttribute.DEPTH,
       uniforms: new Map<string, Uniform>([
         ["uDark", new Uniform(0)],
+        ["uDrunk", new Uniform(0)],
         ["uSketch", new Uniform(1)],
         ["uContrast", new Uniform(0.5)],
+        ["uWarm", new Uniform(0)],
         ["uInk", new Uniform(new Vector3(0.02, 0.018, 0.02))],
         ["uPaper", new Uniform(new Vector3(1.0, 0.98, 0.95))],
       ]),
@@ -114,6 +138,6 @@ class SketchEffect extends Effect {
 
 export default function Cartoon() {
   const effect = useMemo(() => new SketchEffect(), []);
-  useFrame(() => { effect.uniforms.get("uDark")!.value = game.dark; effect.uniforms.get("uSketch")!.value = game.sketch ? 1 : 0; effect.uniforms.get("uContrast")!.value = game.contrast; });
+  useFrame(() => { effect.uniforms.get("uDrunk")!.value = game.drunk; effect.uniforms.get("uDark")!.value = game.dark; effect.uniforms.get("uSketch")!.value = game.sketch ? 1 : 0; effect.uniforms.get("uContrast")!.value = game.contrast; effect.uniforms.get("uWarm")!.value = game.dusk; });
   return <primitive object={effect} dispose={null} />;
 }

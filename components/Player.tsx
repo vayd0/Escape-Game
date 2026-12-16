@@ -29,13 +29,49 @@ let jumped = false, lastStep = 0;
 export default function Player({ spawn = [0, 0.06, 0] as [number, number, number], yaw = 0 }) {
   const plc = useRef<ComponentRef<typeof PointerLockControls>>(null);
   useEffect(() => {
-    game.lock = () => {
-      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => (navigator as unknown as { keyboard?: { lock: (k: string[]) => Promise<void> } }).keyboard?.lock(["Escape"])).catch(() => {});
-      plc.current?.lock();
+    let fsAt = -1e9, tries = 0, retry = 0;
+    const relock = () => {
+      clearTimeout(retry);
+      if (document.pointerLockElement) return;
+      const el = (plc.current as unknown as { domElement?: HTMLElement } | null)?.domElement ?? document.querySelector("canvas") ?? document.body;
+      const r = el.requestPointerLock() as unknown as Promise<void> | undefined;
+      r?.catch?.(() => onErr());
     };
-    const esc = (e: KeyboardEvent) => { if (e.code === "Escape" && document.pointerLockElement) document.exitPointerLock(); };
+    const onErr = () => {
+      if (performance.now() - fsAt > 2500 || tries > 12) return;
+      tries++;
+      clearTimeout(retry);
+      retry = window.setTimeout(relock, 120);
+    };
+    game.lock = () => {
+      tries = 0;
+      fsAt = performance.now();
+      relock();
+      if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+      document.documentElement.requestFullscreen({ navigationUI: "hide" }).then(() => {
+        (navigator as unknown as { keyboard?: { lock: (k: string[]) => Promise<void> } }).keyboard?.lock(["Escape"]);
+        retry = window.setTimeout(relock, 60);
+      }).catch(() => relock());
+    };
+    const settling = () => performance.now() - fsAt < 2500;
+    const onFs = () => { if (document.fullscreenElement && settling()) { clearTimeout(retry); retry = window.setTimeout(relock, 60); } };
+    const onPl = () => { if (!document.pointerLockElement && document.fullscreenElement && settling()) { clearTimeout(retry); retry = window.setTimeout(relock, 80); } };
+    const esc = (e: KeyboardEvent) => {
+      if (e.code !== "Escape") return;
+      fsAt = -1e9;
+      if (document.pointerLockElement) document.exitPointerLock();
+    };
     window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
+    document.addEventListener("fullscreenchange", onFs);
+    document.addEventListener("pointerlockchange", onPl);
+    document.addEventListener("pointerlockerror", onErr);
+    return () => {
+      clearTimeout(retry);
+      document.removeEventListener("pointerlockerror", onErr);
+      window.removeEventListener("keydown", esc);
+      document.removeEventListener("fullscreenchange", onFs);
+      document.removeEventListener("pointerlockchange", onPl);
+    };
   }, []);
   const camera = useThree((s) => s.camera);
 
@@ -57,6 +93,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       down: new THREE.Vector3(0, -1, 0),
       euler: new THREE.Euler(0, 0, 0, "YXZ"),
       near: [] as THREE.Object3D[],
+      nearT: 0, nearH: -1, nearN: -1, nearP: new THREE.Vector3(1e9, 0, 0),
       dyn: [] as THREE.Box3[],
       peekLook: 0,
       peekSide: 0,
@@ -75,7 +112,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
         game.interact = true;
       }
       if (e.code === binds.run || e.code === "ShiftRight") s.run = true;
-      if (e.code === binds.jump && game.locked && !game.mini && !e.repeat && s.vy === 0 && performance.now() > game.busy) { s.vy = 1.3; jumped = true; }
+      if (e.code === binds.jump && !game.fly && game.locked && !game.mini && !e.repeat && s.vy === 0 && performance.now() > game.busy) { s.vy = 1.3; jumped = true; }
     };
     const ku = (e: KeyboardEvent) => {
       s.pressed.delete(e.code);
@@ -142,8 +179,16 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
-    s.near = game.colliders.filter((o, i) => !o.userData.held && game.boxes[i].distanceToPoint(s.feet) < 1.5);
-    s.dyn = game.boxes.filter((b, i) => game.colliders[i].userData.drawer && b.distanceToPoint(s.feet) < 1);
+    let heldN = 0;
+    for (const o of game.colliders) if (o.userData.held) heldN++;
+    if (--s.nearT <= 0 || heldN !== s.nearH || game.colliders.length !== s.nearN || s.nearP.distanceToSquared(s.feet) > 0.04) {
+      s.nearT = 20;
+      s.nearH = heldN;
+      s.nearN = game.colliders.length;
+      s.nearP.copy(s.feet);
+      s.near = game.colliders.filter((o, i) => !o.userData.held && game.boxes[i].distanceToPoint(s.feet) < 1.7);
+      s.dyn = game.boxes.filter((b, i) => game.colliders[i].userData.drawer && b.distanceToPoint(s.feet) < 1.2);
+    }
 
     let ix = 0, iz = 0;
     s.pressed.forEach((c) => {
@@ -282,16 +327,28 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       s.euler.x += (tp - s.euler.x) * kk;
       camera.quaternion.setFromEuler(s.euler);
     }
-    const want = (game.holding && !game.sheetHeld) || s.pressed.has(binds.crouch) || s.pressed.has("ControlLeft");
+    const want = !game.fly && ((game.holding && !game.sheetHeld) || performance.now() < game.squat || s.pressed.has(binds.crouch) || s.pressed.has("ControlLeft"));
     if (!want && game.crouch) {
       s.ray.set(s.tmp.set(s.feet.x, s.feet.y + 0.3, s.feet.z), UP);
       s.ray.far = 0.75;
       game.crouch = s.ray.intersectObjects(s.near, false).length > 0;
     } else game.crouch = want;
     game.tip = !game.crouch && s.pressed.has(binds.tip);
-    const speed = game.locked && !game.mini && !game.cine && len > 0 && !busy ? (game.crouch ? CHILD.walk * 0.5 : game.tip ? CHILD.walk * 0.6 : s.run ? CHILD.run : CHILD.walk) : 0;
+    const speed = game.locked && !game.mini && !game.cine && len > 0 && !busy ? (game.fly ? 2.4 : game.crouch ? CHILD.walk * 0.5 : game.tip ? CHILD.walk * 0.6 : s.run ? CHILD.run : CHILD.walk) : 0;
     if (len > 0) { wx /= len; wz /= len; }
+    if (game.drunk > 0.01 && !game.fly) {
+      const now = performance.now() / 1000, a = (Math.sin(now * 0.9) + Math.sin(now * 2.3) * 0.5) * 0.55 * game.drunk, ca = Math.cos(a), sa = Math.sin(a);
+      if (len > 0) { const rx = wx * ca - wz * sa; wz = wx * sa + wz * ca; wx = rx; }
+    }
     let spd = speed;
+    if (game.fly && game.locked && !game.mini && !game.cine && !busy) {
+      const f = 1.7 + iz * 0.9;
+      wx = fwdX * f - fwdZ * ix * 1.2;
+      wz = fwdZ * f + fwdX * ix * 1.2;
+      spd = Math.hypot(wx, wz);
+      wx /= spd;
+      wz /= spd;
+    }
     const ph = (performance.now() - game.busyStart) / game.busyDur;
     const p0 = game.pull ? 0.22 : 0.28, p1 = game.pull ? 0.46 : 0.8;
     if (busy && !game.approach && ph > p0 && ph < p1) { wx = game.push.x; wz = game.push.z; spd = (game.pull ? 1.8 : 1.0) * Math.sin(((ph - p0) / (p1 - p0)) * Math.PI); }
@@ -322,7 +379,16 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     }
 
     const g = onStair(s.feet) ? stairY(s.feet.z) : groundAt(s.feet.x, s.feet.z, s.feet.y + RAY_HEIGHTS[0]);
-    if (s.vy <= 0 && g >= s.feet.y - 0.02) {
+    if (game.fly) {
+      const up = game.locked && !game.mini ? (s.pressed.has(binds.jump) ? 1 : 0) - (s.pressed.has(binds.crouch) || s.pressed.has("ControlLeft") ? 1 : 0) : 0;
+      s.vy += (up * 1.4 - s.vy) * (1 - Math.exp(-dt * 6));
+      s.ray.set(s.tmp.set(s.feet.x, s.feet.y + 0.5, s.feet.z), UP);
+      s.ray.far = 4;
+      const ceil = s.ray.intersectObjects(s.near, false)[0];
+      const top = ceil ? s.feet.y + 0.5 + ceil.distance - 1.1 : Infinity;
+      s.feet.y = THREE.MathUtils.clamp(s.feet.y + s.vy * dt, g + 0.12, Math.max(g + 0.12, top));
+      jumped = false;
+    } else if (s.vy <= 0 && g >= s.feet.y - 0.02) {
       jumped = false;
       s.feet.y = g;
       s.vy = 0;
@@ -335,7 +401,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     game.speed = moved / dt || 0;
     game.bob += (moved / CHILD.stride) * Math.PI;
     const stepN = Math.floor(game.bob / Math.PI);
-    if (stepN !== lastStep && s.vy === 0 && game.speed > 0.3) sfxPick(s.feet.y < -0.6 ? ["pas/carrelage_1", "pas/carrelage_2", "pas/carrelage_3", "pas/carrelage_4"] : ["pas/bois_1", "pas/bois_2", "pas/bois_3", "pas/bois_4"], (game.crouch ? 0.05 : 0.11) * Math.min(1.4, game.speed / CHILD.walk), 0.1);
+    if (stepN !== lastStep && s.vy === 0 && !game.fly && game.speed > 0.3) sfxPick(s.feet.y < -0.6 ? ["pas/carrelage_1", "pas/carrelage_2", "pas/carrelage_3", "pas/carrelage_4"] : ["pas/bois_1", "pas/bois_2", "pas/bois_3", "pas/bois_4"], (game.crouch ? 0.05 : 0.11) * Math.min(1.4, game.speed / CHILD.walk), 0.1);
     lastStep = stepN;
     const walk = Math.min(game.speed / CHILD.walk, 1.6);
 
@@ -346,6 +412,12 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       s.feet.z - Math.sin(yawNow) * Math.sin(game.bob) * 0.012 * walk,
     );
 
+    if (game.drunk > 0.001 || s.euler.z !== 0) {
+      s.euler.setFromQuaternion(camera.quaternion);
+      const now = performance.now() / 1000;
+      s.euler.z = game.drunk > 0.001 ? (Math.sin(now * 0.7) * 0.07 + Math.sin(now * 1.9) * 0.025) * game.drunk : 0;
+      camera.quaternion.setFromEuler(s.euler);
+    }
     let dy = yawNow - s.lastYaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const dp = s.euler.x - s.lastPitch;

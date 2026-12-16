@@ -7,7 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildHouse, K, planX, planZ } from "@/lib/buildHouse";
 import { CHILD, game } from "@/lib/game";
 import { bark, barkSerie, voice } from "@/lib/voice";
-import { loop, sfx, sfxPick } from "@/lib/sfx";
+import { loop, sfx, sfxPick, doorSfx } from "@/lib/sfx";
 
 type Door = {
   group: THREE.Group;
@@ -30,14 +30,14 @@ type Drawer = { knob: THREE.Object3D; ang?: number; at?: number; group: THREE.Gr
 
 type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; mobile: THREE.Group; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; fridge: { low: THREE.Object3D; high: THREE.Object3D }; vase: { mesh: THREE.Mesh; shards: THREE.Mesh[]; label: THREE.Mesh; bowl: THREE.Object3D }; mice: THREE.Group[]; mouseHole: { p: THREE.Vector3; fam: THREE.Group[]; food: THREE.Group; runner: THREE.Group; beam: THREE.Mesh; spotHead: THREE.Mesh }; keys: { id: string; g: THREE.Group }[]; vac: THREE.Group; astro: THREE.Group; robot: THREE.Group; evil: THREE.Group; wallClock: (t: string) => void; helm: THREE.Group; lego: (px: number, py: number, h: number, col: number, ry: number) => THREE.Group; dispose: () => void };
 
-const ROOMS: [number, number[][]][] = [
+export const ROOMS: [number, number[][]][] = [
   [3, [[392, 78, 991, 506], [392, 506, 779, 604]]],
   [4, [[991, 78, 1281, 306]]],
   [5, [[991, 306, 1281, 511]]],
   [6, [[88, 251, 392, 511]]],
   [7, [[78, 78, 392, 251]]],
 ];
-const CELLAR = 8;
+export const CELLAR = 8;
 const LINKS: [number, number, number][] = [[3, 7, 1], [3, 4, 2], [3, 5, 3], [3, 6, 4], [7, CELLAR, -1]];
 const px = (x: number) => x / K + 690, pz = (z: number) => z / K + 300;
 const roomOf = (b: THREE.Box3) => {
@@ -47,7 +47,7 @@ const roomOf = (b: THREE.Box3) => {
   for (const [id, rs] of ROOMS) for (const r of rs) if (x0 >= r[0] + 6 && x1 <= r[2] - 6 && z0 >= r[1] + 6 && z1 <= r[3] - 6) return id;
   return 0;
 };
-const roomAt = (p: THREE.Vector3) => {
+export const roomAt = (p: THREE.Vector3) => {
   if (p.y < -0.5) return CELLAR;
   const x = px(p.x), z = pz(p.z);
   for (const [id, rs] of ROOMS) for (const r of rs) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) return id;
@@ -106,6 +106,7 @@ function mergeStatic(roots: THREE.Object3D[], skip: Set<THREE.Object3D>) {
       b.geos.push(g);
       buckets.set(key, b);
       m.visible = false;
+      m.userData.frozen = true;
     }),
   );
   const group = new THREE.Group();
@@ -133,9 +134,10 @@ const SEATS = [
 ].map((q) => ({ ...q, box: new THREE.Box3(new THREE.Vector3(q.x - q.D, 0.06, q.z - q.L), new THREE.Vector3(q.x + q.D, 0.85, q.z + q.L)) }));
 let seatI = 0;
 let clockM = 0;
+let alarmed = false;
 const vo = { kNear: false, bNear: false, room: 0, block: 0, deep: false, bark: 0 };
 const sndT = new WeakMap<object, number>(), shut = new WeakSet<object>();
-let amb: { cave: ReturnType<typeof loop>; vac: ReturnType<typeof loop> } | null = null;
+let amb: { cave: ReturnType<typeof loop>; vac: ReturnType<typeof loop>; oven: ReturnType<typeof loop> } | null = null;
 const voShard = () => {
   const n = game.shards;
   if (n === 1) voice.play("VO-04", "high");
@@ -291,7 +293,7 @@ export default function House() {
     const { width: w, height: h } = state.size;
     hudCam.aspect = w / h;
     hudCam.updateProjectionMatrix();
-    ic.position.set(1 - (2 * 82) / w, -1 + (2 * 144) / h, 0.5).unproject(hudCam).normalize().multiplyScalar(0.25);
+    ic.position.set(1 - (2 * 152) / w, -1 + (2 * 144) / h, 0.5).unproject(hudCam).normalize().multiplyScalar(0.25);
     ic.quaternion.identity();
     const tt = state.clock.elapsedTime;
     ic.rotateZ(-0.38);
@@ -344,7 +346,7 @@ export default function House() {
   const safeRef = useRef(new THREE.Vector3());
   const backRef = useRef({ on: false, t0: 0 });
   const cineRef = useRef({
-    on: false, done: false, t: 0, hitT: -1, kicked: false, held: true, shot: false, pan: 0, endT: -1, placed: false, cam: true, step: 0, run: null as THREE.CatmullRomCurve3 | null, W: new THREE.Vector3(), lk: new THREE.Vector3(), fly1: null as null | { t0: number; T: number; p0: THREE.Vector3; v0: THREE.Vector3 },
+    on: false, done: false, t: 0, vo1: false, vo2: false, drib: 0, hitT: -1, kicked: false, held: true, shot: false, pan: 0, endT: -1, placed: false, cam: true, step: 0, run: null as THREE.CatmullRomCurve3 | null, W: new THREE.Vector3(), lk: new THREE.Vector3(), fly1: null as null | { t0: number; T: number; p0: THREE.Vector3; v0: THREE.Vector3 },
     ball: new THREE.Mesh(new THREE.SphereGeometry(0.11, 32, 20), new THREE.MeshStandardMaterial({ color: 0xd9473a, roughness: 0.4 })),
     bv: new THREE.Vector3(), pf: new THREE.Vector3(), sPos: new THREE.Vector3(), sQuat: new THREE.Quaternion(), look: new THREE.Vector3(), P0: new THREE.Vector3(), F: new THREE.Vector3(), fwd: new THREE.Vector3(), right: new THREE.Vector3(),
     mice: [] as { g: THREE.Group; home: THREE.Vector3; homeR: number; path: { p: THREE.Vector3; sh?: THREE.Mesh }[]; i: number; n: number; done: boolean }[],
@@ -484,7 +486,7 @@ export default function House() {
     skip.add(c.vase.label);
     c.mobile.traverse((o) => skip.add(o));
     c.vac.traverse((o) => skip.add(o));
-    c.mice.forEach((g) => g.traverse((o) => skip.add(o)));
+    c.mice.forEach((g) => { g.traverse((o) => skip.add(o)); g.visible = false; });
     const rnPc = new THREE.Mesh(c.vase.shards[4].geometry, c.vase.mesh.material);
     rnPc.position.set(0, 0.066, -0.008);
     rnPc.quaternion.setFromUnitVectors(tmpV.set(Math.sin(c.vase.shards[4].userData.mid), 0, Math.cos(c.vase.shards[4].userData.mid)), UP);
@@ -497,7 +499,7 @@ export default function House() {
     const cave = c.doors[1];
     cave.target = cave.open;
     cave.group.rotation.y = cave.open;
-    if (new URLSearchParams(window.location.search).get("complete") === "true") {
+    if (["complete", "completed"].some((k) => new URLSearchParams(window.location.search).get(k) === "true")) {
       game.shards = 15;
       game.won = true;
       game.keys.push("glue");
@@ -521,28 +523,69 @@ export default function House() {
           if ((cx - d.mid.x) * n.x + (cz - d.mid.z) * n.z < 0) n.negate();
           return new THREE.Vector3(d.mid.x, 0.06, d.mid.z).addScaledVector(n, off);
         };
-        const path = [new THREE.Vector3(planX(553), 0.06, planZ(321)), side(2, 4, -0.6), side(2, 4, 0.45)];
-        const obst = game.boxes.filter((b, i) => !game.colliders[i].userData.door && !game.colliders[i].userData.held && b.max.y > 0.14 && b.min.y < 1.0).map((b) => b.clone().expandByVector(new THREE.Vector3(0.24, 0, 0.24)));
-        const ray = new THREE.Ray(), hit = new THREE.Vector3();
+        const obst = game.boxes.filter((b, i) => !game.colliders[i].userData.door && !game.colliders[i].userData.held && b.max.y > 0.14 && b.min.y < 1.0).map((b) => b.clone().expandByVector(new THREE.Vector3(0.22, 0, 0.22)));
+        const blocked = (x: number, z: number) => obst.some((b) => x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z);
         const clear = (a: THREE.Vector3, b: THREE.Vector3) => {
-          const dv = new THREE.Vector3().subVectors(b, a).setY(0), l = dv.length();
-          if (l < 1e-3) return true;
-          ray.set(new THREE.Vector3(a.x, 0.5, a.z), dv.divideScalar(l));
-          const pa = new THREE.Vector3(a.x, 0.5, a.z), pb = new THREE.Vector3(b.x, 0.5, b.z);
-          return obst.every((bx) => bx.containsPoint(pa) || bx.containsPoint(pb) || !ray.intersectBox(bx, hit) || hit.distanceTo(pa) > l);
+          const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.04);
+          for (let k = 1; k < n; k++) if (blocked(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n)) return false;
+          return true;
         };
-        let inner = side(2, 4, 0.7);
-        for (const dd of [1.3, 1.1, 0.9, 0.7]) { const q = side(2, 4, dd); if (clear(side(2, 4, 0.45), q)) { inner = q; break; } }
-        path.push(inner);
-        for (let i = 0; i < path.length - 1; i++) {
-          const a = path[i], b = path[i + 1];
-          if (clear(a, b)) continue;
-          const m = a.clone().lerp(b, 0.5), dv = new THREE.Vector3().subVectors(b, a).setY(0).normalize(), n = new THREE.Vector3(-dv.z, 0, dv.x);
-          for (const o of [0.4, -0.4, 0.6, -0.6, 0.8, -0.8, 1.0, -1.0, 1.3, -1.3]) {
-            const q = m.clone().addScaledVector(n, o);
-            if (clear(a, q) && clear(q, b)) { path.splice(i + 1, 0, q); i++; break; }
+        const nav = (a: THREE.Vector3, b: THREE.Vector3) => {
+          const C = 0.08, x0 = Math.min(a.x, b.x) - 4, z0 = Math.min(a.z, b.z) - 4;
+          const W = Math.ceil((Math.abs(a.x - b.x) + 8) / C), H = Math.ceil((Math.abs(a.z - b.z) + 8) / C);
+          const wx = (i: number) => x0 + (i % W + 0.5) * C, wz = (i: number) => z0 + (Math.floor(i / W) + 0.5) * C;
+          const loc = obst.filter((o) => o.max.x > x0 && o.min.x < x0 + W * C && o.max.z > z0 && o.min.z < z0 + H * C);
+          const free = new Uint8Array(W * H);
+          for (let k = 0; k < W * H; k++) { const x = wx(k), z = wz(k); free[k] = loc.some((o) => x > o.min.x && x < o.max.x && z > o.min.z && z < o.max.z) ? 0 : 1; }
+          const cell = (p: THREE.Vector3) => {
+            const ci = THREE.MathUtils.clamp(Math.floor((p.x - x0) / C), 0, W - 1), cj = THREE.MathUtils.clamp(Math.floor((p.z - z0) / C), 0, H - 1);
+            let best = cj * W + ci, bd = Infinity;
+            if (free[best]) return best;
+            for (let k = 0; k < W * H; k++) if (free[k]) { const d = (wx(k) - p.x) ** 2 + (wz(k) - p.z) ** 2; if (d < bd) { bd = d; best = k; } }
+            return best;
+          };
+          const s0 = cell(a), g0 = cell(b);
+          const gs = new Float32Array(W * H).fill(Infinity), from = new Int32Array(W * H).fill(-1), done = new Uint8Array(W * H);
+          const open: number[] = [s0];
+          gs[s0] = 0;
+          const hf = (k: number) => Math.hypot(wx(k) - wx(g0), wz(k) - wz(g0));
+          while (open.length) {
+            let bi = 0;
+            for (let k = 1; k < open.length; k++) if (gs[open[k]] + hf(open[k]) < gs[open[bi]] + hf(open[bi])) bi = k;
+            const cur = open.splice(bi, 1)[0];
+            if (cur === g0) break;
+            if (done[cur]) continue;
+            done[cur] = 1;
+            const ci = cur % W, cj = Math.floor(cur / W);
+            for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+              if (!di && !dj) continue;
+              const ni = ci + di, nj = cj + dj;
+              if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
+              const nk = nj * W + ni;
+              if (!free[nk] || done[nk] || (di && dj && (!free[cj * W + ni] || !free[nj * W + ci]))) continue;
+              const ng = gs[cur] + (di && dj ? Math.SQRT2 : 1) * C;
+              if (ng < gs[nk]) { gs[nk] = ng; from[nk] = cur; open.push(nk); }
+            }
           }
-        }
+          const raw: THREE.Vector3[] = [];
+          for (let k = g0; k >= 0; k = from[k]) { raw.unshift(new THREE.Vector3(wx(k), 0.06, wz(k))); if (k === s0) break; }
+          if (raw.length < 2 || from[g0] < 0 && g0 !== s0) return [a.clone(), b.clone()];
+          raw[0] = a.clone();
+          raw[raw.length - 1] = b.clone();
+          const out = [raw[0]];
+          let i0 = 0;
+          while (i0 < raw.length - 1) {
+            let j = raw.length - 1;
+            while (j > i0 + 1 && !clear(raw[i0], raw[j])) j--;
+            out.push(raw[j]);
+            i0 = j;
+          }
+          return out;
+        };
+        const start = new THREE.Vector3(planX(553), 0.06, planZ(321));
+        let inner = side(2, 4, 1.0);
+        for (const dd of [1.3, 1.15, 1.0]) { const q = side(2, 4, dd); if (!blocked(q.x, q.z) && clear(side(2, 4, 0.45), q)) { inner = q; break; } }
+        const path = [...nav(start, side(2, 4, -0.6)), side(2, 4, 0.45), inner];
         const kr = ROOMS.find((q) => q[0] === 4)![1][0];
         game.lose = {
           path,
@@ -566,6 +609,9 @@ export default function House() {
     added.forEach((root) => root.traverse((o) => { if (!dyn.has(o)) relayer(o); }));
     scene.add(merged);
     added.push(merged);
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => { if (o.userData.frozen && !o.children.length) { o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; } });
+    scene.matrixAutoUpdate = false;
     sunRef.current = (scene.getObjectByProperty("isDirectionalLight", true) as THREE.DirectionalLight) ?? null;
     roomMask.current = -1;
     tools.current.ray.layers.enableAll();
@@ -573,6 +619,8 @@ export default function House() {
     scene.add(tl, tl.target);
     added.push(tl, tl.target);
     torchRef.current = { g: c.keys.find((q) => q.id === "torch")!.g, light: tl };
+    game.torchLight = tl;
+    game.miceModel = c.mice[0];
     const shineCache = new Map<string, THREE.Material>();
     const shine = (root: THREE.Object3D, k: { value: number }) => root.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -636,7 +684,8 @@ export default function House() {
       const fr = fishRef.current;
       if (fr.on && !fr.done && fr.lift < 0 && fr.dip < 0) {
         fr.dip = 0;
-        if (fr.sh && Math.hypot(fr.hook.position.x - fr.sh.position.x, fr.hook.position.z - fr.sh.position.z) < 0.08) { fr.lift = 0; el.style.cursor = ""; }
+        sfx("objet/goutte_eau", 0.6, 0.9 + Math.random() * 0.2);
+        if (fr.sh && Math.hypot(fr.hook.position.x - fr.sh.position.x, fr.hook.position.z - fr.sh.position.z) < 0.08) { fr.lift = 0; el.style.cursor = ""; sfx("objet/canne_a_peche_moulinet", 0.6, 1.2, 0, 1); }
         return;
       }
       const lr = legoRef.current;
@@ -648,6 +697,7 @@ export default function House() {
       while (o && !lr.bricks.includes(o as THREE.Group)) o = o.parent;
       const i = lr.bricks.indexOf(o as THREE.Group);
       lr.drag = i;
+      sfx("objet/lego_briques", 0.5, 1.1);
       if (lr.at[i] >= 0) { lr.slot[lr.at[i]] = -1; lr.at[i] = -1; }
       el.style.cursor = "grabbing";
     };
@@ -665,9 +715,11 @@ export default function House() {
       legoPlane.constant = -lr.o.y;
       if (!legoRay.ray.intersectPlane(legoPlane, legoP)) return;
       const b = lr.bricks[lr.drag];
+      const was = lr.snap;
       lr.snap = -1;
       let bd = 0.05;
       lr.slot.forEach((v, k) => { if (v < 0) { const d = slotPos(k, tmpV2).distanceTo(legoP); if (d < bd) { bd = d; lr.snap = k; } } });
+      if (lr.snap >= 0 && lr.snap !== was) sfx("objet/lego_briques", 0.35, 1.3, 0, 0.12);
       if (lr.snap >= 0) { slotPos(lr.snap, b.position); b.rotation.y = lr.yaw + LSLOTS[lr.snap][2]; b.position.y += 0.012; }
       else b.position.copy(legoP).setY(lr.o.y + 0.025);
       gl.shadowMap.needsUpdate = true;
@@ -677,13 +729,14 @@ export default function House() {
       if (!lr.on || lr.drag < 0) return;
       const b = lr.bricks[lr.drag];
       b.position.y = lr.o.y;
-      if (lr.snap >= 0) { lr.at[lr.drag] = lr.snap; lr.slot[lr.snap] = lr.drag; }
+      if (lr.snap >= 0) { lr.at[lr.drag] = lr.snap; lr.slot[lr.snap] = lr.drag; sfx("objet/lego_briques", 0.9, 0.95); } else sfx("objet/lego_briques", 0.4, 0.8, 0, 0.2);
       lr.drag = lr.snap = -1;
       el.style.cursor = "grab";
       gl.shadowMap.needsUpdate = true;
       if (lr.slot.every((v) => v >= 0)) {
         lr.done = true;
         voice.play("VO-109", "high");
+        [0, 140, 280].forEach((ms, k) => setTimeout(() => sfx("objet/lego_briques", 0.7, 1 + k * 0.15), ms));
         el.style.cursor = "";
         lr.bone = new THREE.Group();
         lr.bone.position.copy(lr.o);
@@ -716,20 +769,22 @@ export default function House() {
     if (!game.locked && !game.mini && game.started) for (const d of c.drawers) if (d.target && (d.group === c.fridge.low || d.group === c.fridge.high)) { d.target = 0; d.at = undefined; }
     const now = state.clock.elapsedTime;
     c.mobile.rotation.y = now * 0.12;
-    if (!amb && game.ready) amb = { cave: loop("ambiance/cave"), vac: loop("ambiance/aspirateur") };
+    if (!amb && game.ready) amb = { cave: loop("ambiance/cave"), vac: loop("ambiance/aspirateur"), oven: loop("ambiance/four") };
     if (amb) {
       const low = game.feet.y < -0.6;
       amb.cave.set(game.end ? 0 : low ? 0.4 : 0);
       amb.vac.set(vacRef.current.held && game.grab ? 0.22 : 0);
+      const od = Math.max(0, 1 - camera.position.distanceTo(tmpV.set(planX(419), 0.5, planZ(565))) / 3.5);
+      amb.oven.set(game.end || low ? 0 : 0.3 * od * od);
     }
     const kn = c.kennel, cam = kn.root.worldToLocal(tmpV.copy(state.camera.position));
     kn.near += ((Math.hypot(cam.x, cam.z) < 2.6 ? 1 : 0) - kn.near) * Math.min(1, delta * 3);
-    const kd = Math.hypot(cam.x, cam.z), kc = Math.max(0, 1 - kd / 3.2);
+    const kd = Math.hypot(cam.x, cam.z), kc = Math.max(0, 1 - kd / 4.5);
     const stairs = camera.position.x > planX(300) && camera.position.x < planX(395) && camera.position.z > planZ(130) && camera.position.z < planZ(350);
     if (!fedRef.current && voice.has("dog") && !stairs && camera.position.y > 0.3 && game.locked && game.ready && kc > 0 && now > vo.bark) {
       const kv = 0.55 * kc * kc * kc, kf = 600 + 1800 * kc;
-      if (vo.bark && Math.random() < 0.25) barkSerie(kv, kf); else bark(kv, kf);
-      vo.bark = now + 5 + Math.random() * 6 + (1 - kc) * 4;
+      if (vo.bark && Math.random() < 0.4) barkSerie(kv, kf); else bark(kv, kf);
+      vo.bark = now + 2 + Math.random() * 3 + (1 - kc) * 2;
     }
     if (kc <= 0) vo.bark = 0;
     const blink = fedRef.current ? 0.06 : now % 3.4 < 0.13 ? 0.08 : 1, squint = fedRef.current ? 1 : 0.7 + 0.3 * Math.abs(Math.sin(now * 1.3));
@@ -758,6 +813,7 @@ export default function House() {
       if (m !== clockM) { clockM = m; c.wallClock(`17${String(m).padStart(2, "0")}`); }
       if (game.timeLeft <= 450) voice.once("VO-17");
       if (game.timeLeft <= 60) voice.once("VO-18", "high");
+      if (game.timeLeft <= 120 && !alarmed) { alarmed = true; sfx("objet/alarme_montre", 0.5, 1, 0, 3); }
       if (game.timeLeft <= 0) game.finish("lose");
     }
     const px = feet.x / K + 690, pz = feet.z / K + 300;
@@ -835,7 +891,7 @@ export default function House() {
             fr.done = true;
             game.done.add("fish");
             game.shards++;
-            sfx("ambiance/eau", 0.7);
+            sfx("objet/goutte_eau", 0.8, 0.8); sfx("objet/goutte_eau", 0.6, 1.2, 0, 0.6);
             if ([1, 5, 10, 14, 15].includes(game.shards)) voShard(); else voice.play("VO-95", "high");
             const po = pocketRef.current;
             if (po.o) endPocket(po.o);
@@ -874,9 +930,9 @@ export default function House() {
     const mr = miceRef.current, mh = c.mouseHole;
     if (!lgr.on && !fr.on && mr.cine !== 1 && mr.look < 0 && game.menu < 0.001) legoZoom(70, delta);
     if (mr.fed && feet.y < -1) mh.fam.forEach((g, i) => { (g.userData.head as THREE.Object3D).rotation.x = 0.22 + Math.sin(now * 9 + i * 1.7) * 0.14; });
+    if (!mr.cine && game.headlamp && feet.y < -0.02 && game.started && !game.cine) voice.once("VO-72", "high");
     if (!mr.cine && game.headlamp && feet.y < -1.2 && game.locked && game.started && !game.cine && !game.mini && !vacRef.current.held) {
       mr.cine = 1;
-      voice.seq(["VO-72", "VO-75"]);
       mr.t = 0;
       mr.end = -1;
       mr.i = 1;
@@ -893,6 +949,7 @@ export default function House() {
     if (mr.cine === 1) {
       mr.t += delta;
       const t = mr.t, r = mh.runner;
+      if (t > 0.5 && t - delta <= 0.5) voice.play("VO-75", "high");
       if (t > 1.1 && mr.end < 0) {
         let step = 1.4 * delta;
         while (step > 0 && mr.i < MRUN.length) {
@@ -970,6 +1027,7 @@ export default function House() {
     }
     const aimAt = (p: THREE.Vector3, r: number, max: number) => { const d = camera.position.distanceTo(p); return d < max && ray.ray.distanceSqToPoint(p) < r * r && !(hit && hit.distance < d - 0.3); };
     const onFish = !!shardHit?.userData.fish;
+    const tooHigh = shardHit?.userData.keyId === "bath" && !game.tip && feet.y < 0.15;
     const onLego = !legoRef.current.done && !fedRef.current && !vr.held && !shardHit && aimAt(LEGO, 0.25, 1.6);
     const onHole = !shardHit && !vr.held && (mr.fed ? mr.look < 0 : true) && aimAt(MHOLE, 0.3, 1.8);
     const hasBone = game.keys.includes("bone"), onKennel = !fedRef.current && aimAt(c.kennel.root.localToWorld(kennelP.set(0, 0.25, -0.35)), 0.3, 1.8);
@@ -1037,6 +1095,7 @@ export default function House() {
     game.hintText = onFight ? "Combattre" : onAstro ? "Jouer" : onLego ? "Construire" : onHole ? (mr.fed ? "Regarder" : "Donner le fromage") : onKennel ? (hasBone ? "Donner l'os" : "Os 0/1") : onVac ? "Prendre" : vacDrop && !sofaHit && !peekHit ? "Poser" : shardHit ? (onFish ? "Pêcher" : "Ramasser") : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
     game.hintLocked = (onKennel && !hasBone) || (onFish && !game.keys.includes("rod")) || (onHole && !mr.fed && !game.keys.includes("cheese")) || (!onLego && !onKennel && !onHole && !onAstro && !onFight && !!door && !drw && !!door.lock && !game.keys.includes(door.lock));
     game.hintOff = !onLego && !onKennel && !onHole && !onAstro && !onFight && !shardHit && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked;
+    if (tooHigh && game.hint) game.hintOff = true;
     if (game.hint && !looked && (sofaHit || game.sit || peekHit || game.peek)) {
       if (game.sit || game.peek) game.hintPos.set(0, -0.7, 0); else if (peekHit) game.hintPos.copy(tmpV).setY(Math.max(tmpV.y, 0.3)).project(camera); else game.hintPos.copy(sofaMid).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
@@ -1142,7 +1201,7 @@ export default function House() {
     if (game.click) {
       game.click = false;
       if (vacRef.current.held) game.interact = false;
-      else if (heldId === "torch" && !game.hint) { game.torchOn = !game.torchOn; game.interact = false; sfx("objet/clic_lampe", 0.7); }
+      else if (heldId === "torch" && !game.hint) { game.torchOn = !game.torchOn; game.interact = false; sfx("objet/lampe_interrupteur", 0.8); }
     }
     const lit = game.headlamp && feet.y < -0.3;
     const safe = safeRef.current;
@@ -1289,7 +1348,7 @@ export default function House() {
         game.peekStart = performance.now();
         voice.play(c.vase.shards.some((s) => s.userData.slide && s.visible && !s.userData.pk) ? "VO-32" : "VO-33", "low");
       } else if (game.sit) {
-        if (performance.now() - game.sitStart > (game.sitApproach + 1.15) * 1000) {
+        if (!game.mini && performance.now() - game.sitStart > (game.sitApproach + 1.15) * 1000) {
           game.sit = false;
           game.standStart = performance.now();
           game.sitFrom.copy(game.feet);
@@ -1298,7 +1357,7 @@ export default function House() {
       } else if (sofaHit && free && !shardHit) {
         game.hand = -1;
         game.sit = true;
-        voice.play("VO-15", "low");
+        if (SQ === SEATS[0]) voice.play("VO-15", "low");
         game.sitStart = performance.now();
         game.sitFrom.copy(game.feet);
         game.sitPos.set(SQ.x + SQ.sit, 0.42, sofaMid.z);
@@ -1357,6 +1416,8 @@ export default function House() {
         document.exitPointerLock();
         gl.domElement.style.cursor = "crosshair";
         window.dispatchEvent(new Event("lego-open"));
+      } else if (shardHit && free && tooHigh) {
+        voice.attempt("bathKey", "VO-44", "VO-45");
       } else if (shardHit && free && !onFish) {
         if (shardHit.userData.keyId && game.keys.length >= 3) {
           shardHit.visible = false;
@@ -1409,7 +1470,7 @@ export default function House() {
         game.handle.set(sp.x, 0.4, sp.z);
         game.approach = true;
         st.pending = now;
-        sfxPick(["objet/tabouret_1", "objet/tabouret_2", "objet/tabouret_3", "objet/tabouret_4", "objet/tabouret_5"], 0.6, 0.05);
+        sfxPick(["objet/tabouret_1", "objet/tabouret_2", "objet/tabouret_3", "objet/tabouret_4", "objet/tabouret_5"], 0.3, 0.05);
       } else if (drw && free && !game.hintOff) {
         game.hand = -1;
         drw.knob.getWorldPosition(tmpV);
@@ -1426,7 +1487,7 @@ export default function House() {
         if (d.lock && !game.keys.includes(d.lock)) {
           d.shake = now;
           if (d.lock !== "front") game.seen.add("door:" + d.lock);
-          sfx("porte/verrouillee", 0.7);
+          doorSfx("verrouillee", 0.8);
           if (d.lock === "parents") voice.attempt("parents", "VO-60", "VO-61");
           else if (d.lock === "front") voice.play("VO-36", "low");
         } else if (d.lock) {
@@ -1442,7 +1503,7 @@ export default function House() {
             k.traverse((o) => { if (o.userData.baseMat) (o as THREE.Mesh).material = o.userData.baseMat; });
             k.visible = true;
             unlock.current = { d, k, t0: now, sd };
-            sfx("porte/deverrouille", 0.8);
+            doorSfx("deverrouille", 0.9);
           }
         } else if (d.target === d.closed) {
           game.hand = -1;
@@ -1556,9 +1617,12 @@ export default function House() {
       sofa.userData.slide = new THREE.Vector3(planX(600), 0.062 + sofa.geometry.boundingBox!.getSize(tmpV).z / 2, planZ(352));
       const lb = c.vase.label;
       scene.attach(lb);
-      vs.lab = { v: new THREE.Vector3(vs.dir.x * 1.1, 1.2, vs.dir.z * 1.1), w: new THREE.Vector3(2, 5, 3), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * 6.28, Math.PI / 2, "YXZ")), rest: 0 };
+      vs.lab = { v: new THREE.Vector3(vs.dir.x * 1.6, 1.2, vs.dir.z * 1.6), w: new THREE.Vector3(2, 5, 3), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * 6.28, Math.PI / 2, "YXZ")), rest: 0 };
       const at = m.position.clone();
       if (kick) at.addScaledVector(vs.dir, 0.4);
+      const PAD = 0.2;
+      const inFurniture = () => game.boxes.some((b) => b.min.y < 0.2 && b.max.y > 0.15 && b.max.y < 1.2 && at.x > b.min.x - PAD && at.x < b.max.x + PAD && at.z > b.min.z - PAD && at.z < b.max.z + PAD);
+      for (let i = 0; i < 40 && inFurniture(); i++) at.addScaledVector(vs.dir, 0.03);
       at.y = floorAt(at.x, at.z) + 0.01;
       c.vase.shards.find((o) => o !== tiny && o !== sofa)!.userData.ash = true;
       const mk = (n: number, col: number, size: number, op: number) => {
@@ -1642,18 +1706,20 @@ export default function House() {
         if (u < 0.45) {
           const toss = u > 0.1 && u < 0.3 ? Math.sin(((u - 0.1) / 0.2) * Math.PI) : 0;
           const put = THREE.MathUtils.smoothstep(u, 0.38, 0.45);
-          camera.localToWorld(b.position.set(0, -0.2 + toss * 0.3 + Math.sin(cn.t * 9) * 0.01 * sp, -0.38 - toss * 0.06)).lerp(foot, put);
+          camera.localToWorld(b.position.set(0, -0.045 + toss * 0.3 + Math.sin(cn.t * 9) * 0.01 * sp, -0.38 - toss * 0.06)).lerp(foot, put);
           b.rotateX(-delta * (2 + toss * 10));
           b.material = b.userData.ownMat;
           game.holding = put < 0.6;
           game.press = false;
           game.ball = put < 0.6;
-          const gap = toss > 0.3 ? 0.125 + (toss - 0.3) * 0.25 : 0.125;
-          game.handle.copy(b.position).addScaledVector(r, gap).addScaledVector(f, -0.05);
-          game.gripL.copy(b.position).addScaledVector(r, -gap).addScaledVector(f, -0.05);
+          const gap = toss > 0.3 ? 0.13 + (toss - 0.3) * 0.25 : 0.13;
+          game.handle.copy(b.position).addScaledVector(r, gap).addScaledVector(f, -0.02);
+          game.gripL.copy(b.position).addScaledVector(r, -gap).addScaledVector(f, -0.02);
           if (toss > 0.3) { game.handle.y = Math.min(game.handle.y, camera.position.y - 0.25); game.gripL.y = Math.min(game.gripL.y, camera.position.y - 0.25); }
         } else {
-          if (game.holding) { game.holding = false; game.ball = false; sfx("combat/coup", 0.2, 1.4, 900); }
+          if (game.holding) { game.holding = false; game.ball = false; sfx("objet/ballon_rebond", 0.8, 1, 0, 0.28); }
+          const dk = Math.floor(cn.t * 6 / (Math.PI * 2));
+          if (dk !== cn.drib && sp > 0.2) { cn.drib = dk; sfx("objet/ballon_rebond", 0.4, 1.15, 2500, 0.22); }
           const prev = runF.copy(b.position);
           b.position.lerp(foot, 1 - Math.exp(-delta * 10));
           const mv = prev.sub(b.position);
@@ -1691,8 +1757,8 @@ export default function House() {
         game.press = false;
         game.ball = true;
         b.material = b.userData.fpMat;
-        game.handle.copy(b.position).addScaledVector(cn.right, 0.125).addScaledVector(cn.fwd, -0.05);
-        game.gripL.copy(b.position).addScaledVector(cn.right, -0.125).addScaledVector(cn.fwd, -0.05);
+        game.handle.copy(b.position).addScaledVector(cn.right, 0.14).addScaledVector(cn.fwd, -0.02);
+        game.gripL.copy(b.position).addScaledVector(cn.right, -0.14).addScaledVector(cn.fwd, -0.02);
       } else if (cn.held) {
         cn.held = false;
         b.material = b.userData.ownMat;
@@ -1714,7 +1780,7 @@ export default function House() {
         b.position.copy(f1.p0).addScaledVector(f1.v0, tau).y -= 4.9 * tau * tau;
         b.rotateOnWorldAxis(cn.right, -delta * 20);
         if (tau >= f1.T) {
-          sfx("combat/coup", 0.45, 0.8, 1400);
+          sfx("objet/ballon_rebond", 1, 1, 0, 0.3);
           const T = 0.5, aim = V.clone().setY(V.y + 0.22);
           cn.bv.set((aim.x - b.position.x) / T, (aim.y - b.position.y + 4.9 * T * T) / T, (aim.z - b.position.z) / T);
           b.userData.fly = { t0: t, T, p0: b.position.clone(), v0: cn.bv.clone() };
@@ -1731,6 +1797,7 @@ export default function House() {
           cn.hitT = t;
           vs.dir.copy(cn.fwd).negate();
           shatter(true);
+          sfx("objet/ballon_rebond", 0.9, 1.05, 0, 0.3);
           cn.bv.set(-cn.fwd.x * 1.1, 0.6, -cn.fwd.z * 1.1);
         }
         shadowDirty.v = true;
@@ -1740,15 +1807,16 @@ export default function House() {
         b.rotateOnWorldAxis(cn.right, -cn.bv.dot(cn.fwd) * delta / 0.11);
         if (b.position.y < 0.17) {
           b.position.y = 0.17;
+          if (cn.bv.y < -0.6) sfx("objet/ballon_rebond", Math.min(0.9, -cn.bv.y * 0.3), 1.05, 0, 0.28);
           cn.bv.y = Math.abs(cn.bv.y) * 0.5;
           if (cn.bv.y < 0.3) cn.bv.y = 0;
           cn.bv.x *= Math.exp(-delta * 1.5);
           cn.bv.z *= Math.exp(-delta * 1.5);
         }
-        if (b.position.x < planX(421) + 0.11 && b.position.y < 0.66) { b.position.x = planX(421) + 0.11; cn.bv.x = Math.abs(cn.bv.x) * 0.5; }
+        if (b.position.x < planX(421) + 0.11 && b.position.y < 0.66) { b.position.x = planX(421) + 0.11; if (cn.bv.x < -0.4) sfx("objet/ballon_rebond", 0.6, 1.1, 0, 0.28); cn.bv.x = Math.abs(cn.bv.x) * 0.5; }
         shadowDirty.v = true;
       }
-      if (cn.hitT >= 0 && t - delta <= cn.hitT + 0.7 && t > cn.hitT + 0.7) voice.play("VO-01", "high");
+      if (cn.hitT >= 0 && !cn.vo1 && t > cn.hitT + 0.25) cn.vo1 = voice.play("VO-01", "high");
       if (cn.hitT >= 0 && t > cn.hitT + 5.2 && cn.mice.length && !cn.mice[0].path.length) {
         const holes = (c as unknown as { holes: { p: THREE.Vector3; out: THREE.Vector3 }[] }).holes;
         const carry = c.vase.shards.filter((o) => !o.userData.bowl && !o.userData.ash).sort((a, b2) => a.position.z - b2.position.z);
@@ -1768,7 +1836,6 @@ export default function House() {
           m.path.push({ p: hl.out.clone() }, { p: hl.p.clone() });
         });
       }
-      if (cn.hitT >= 0 && t - delta <= cn.hitT + 6.4 && t > cn.hitT + 6.4) voice.play("VO-02", "high");
       cn.mice.forEach((m) => {
         if (m.done || !m.path.length) return;
         const wp = m.path[m.i];
@@ -1783,6 +1850,7 @@ export default function House() {
             wp.sh.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, m.n * 1.3, 0));
             wp.sh.scale.setScalar(1);
             m.n++;
+            if (!cn.vo2 && cn.vo1 && !m.path[m.i + 1]?.sh) { cn.vo2 = true; voice.play("VO-02", "normal"); }
           }
           m.i++;
           if (m.i >= m.path.length) { m.done = true; m.g.visible = false; }
@@ -1808,6 +1876,7 @@ export default function House() {
       }
       if (!cn.cam && !cn.placed && (cn.mice.every((m) => m.done) || t > cn.hitT + 25)) {
         cn.placed = true;
+        game.shardsPlaced = true;
         gl.shadowMap.needsUpdate = true;
         const flat = (sh: THREE.Mesh, x: number, z: number, y?: number) => {
           scene.attach(sh);
@@ -1848,8 +1917,9 @@ export default function House() {
           },
           ...[[760, 150], [680, 535], [1080, 200], [1050, 340], [330, 380]].map((f) => (sh: THREE.Mesh) => flat(sh, planX(f[0]), planZ(f[1]))),
         ];
-        carried.forEach((sh, i) => { spots[i % spots.length](sh); sh.visible = (!sh.userData.mice || miceRef.current.fed); sh.userData.rest = true; });
-        cn.mice.forEach((m) => { m.g.position.copy(m.home); m.g.rotation.y = m.homeR; m.g.visible = true; });
+        const full = ["complete", "completed"].some((k) => new URLSearchParams(window.location.search).get(k) === "true");
+        carried.forEach((sh, i) => { spots[i % spots.length](sh); sh.visible = !full && (!sh.userData.mice || miceRef.current.fed); sh.userData.rest = true; if (full) sh.userData.found = true; });
+        cn.mice.forEach((m) => { m.g.position.copy(m.home); m.g.rotation.y = m.homeR; m.g.visible = false; });
         shadowDirty.v = true;
       }
       if (cn.placed && t > cn.endT + 1.05) {
@@ -2091,10 +2161,10 @@ export default function House() {
       if (d.pending !== undefined && now >= (d.openAt ?? 0)) { d.target = d.pending; d.pending = undefined; }
       const diff = wrap(d.target - d.group.rotation.y);
       if (sndT.get(d) !== d.target) {
-        if (sndT.has(d)) { if (d.target === d.closed) shut.add(d); else { shut.delete(d); sfx("porte/ouvre", 0.6, 0.95 + Math.random() * 0.1); } }
+        if (sndT.has(d)) { if (d.target === d.closed) shut.add(d); else { shut.delete(d); sfx("porte/ouvre", 0.6, 0.95 + Math.random() * 0.1, 0, 1.8); } }
         sndT.set(d, d.target);
       }
-      if (shut.has(d) && Math.abs(diff) < 0.03) { shut.delete(d); sfx("porte/ferme", 0.7); }
+      if (shut.has(d) && Math.abs(diff) < 0.03) { shut.delete(d); doorSfx("ferme", 0.9); }
       if (Math.abs(diff) < 0.0005) return;
       const pr = d.group.rotation.y;
       d.group.rotation.y += diff * (1 - Math.exp(-delta * (d.target === d.closed ? 3 : 2.2)));

@@ -4,7 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { game } from "@/lib/game";
-import { sfx } from "@/lib/sfx";
+import { sfx, uiSfx } from "@/lib/sfx";
 
 const CW = 512, CH = 432;
 const SHOW = { p: new THREE.Vector3(-0.012, -0.004, -0.13), e: new THREE.Euler(0.12, 0.18, -0.32) };
@@ -43,7 +43,7 @@ const inR = (u: THREE.Vector2, b: typeof RESUME) => u.x > b.x0 && u.x < b.x1 && 
 
 export default function Watch() {
   const { camera, scene, gl } = useThree();
-  const st = useRef({ r: 0, open: 0, hover: "", last: "", was: false, ndc: new THREE.Vector2(), ray: new THREE.Raycaster(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3() });
+  const st = useRef({ r: 0, open: 0, hover: "", last: "", was: false, colon: true, ndc: new THREE.Vector2(), ray: new THREE.Raycaster(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3() });
 
   const w = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -155,7 +155,7 @@ export default function Watch() {
     const down = (e: PointerEvent) => {
       if (!paused() || game.settings) return;
       const h = pick(e);
-      if (h) sfx("ui/clic", 0.6);
+      if (h) uiSfx("objet/bip_montre", 0.6);
       if (h === "resume") { el.style.cursor = ""; game.lock(); }
       if (h === "respawn") { el.style.cursor = ""; game.feet.copy(game.spawn); game.lock(); }
       if (h === "gear") { game.settings = true; window.dispatchEvent(new Event("menu-settings")); }
@@ -179,7 +179,13 @@ export default function Watch() {
     w.root.quaternion.copy(camera.quaternion).multiply(r.q.setFromEuler(r.e));
     const ease = r.open * r.open * (3 - 2 * r.open);
     const key = r.r > 0.5 ? `${Math.floor((900 - game.timeLeft) / 60)}|${Math.floor(performance.now() / 500) % 2}|${r.hover}|${ease.toFixed(2)}|${r.hover === "gear" ? Math.floor(performance.now() / 50) : 0}` : "off";
-    if (key !== r.last) { r.last = key; draw(ease, r.hover); }
+    if (key !== r.last) {
+      const colon = Math.floor(performance.now() / 500) % 2 === 0;
+      if (on && r.r > 0.5 && colon && r.colon === false) uiSfx("objet/bip_montre", 0.35);
+      r.colon = colon;
+      r.last = key;
+      draw(ease, r.hover);
+    }
   });
 
   return null;

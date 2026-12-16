@@ -114,10 +114,10 @@ const GRIP = new THREE.Vector3(0.2, -0.25, 0.3);
 const PINCH = new THREE.Vector3(0.3, -0.8, -1.2);
 const PO = [0.7, 0.9, -1.1];
 const PRESS = new THREE.Vector3(0.3, -0.8, -1.2);
-const ballM = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -0.96, -0.29), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -0.29, 0.96));
-const ballE = new THREE.Euler().setFromRotationMatrix(ballM, "YXZ");
-const BD = [ballE.y, ballE.x, ballE.z];
+const ballM = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0.29, 0.96), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0.96, -0.29));
+const BD = [0, 1.2, -Math.PI / 2];
 const BP = new THREE.Vector3(0, -0.2, -0.55).applyMatrix4(ballM).negate();
+const BALL_R = -0.1, BALL_L = -0.1;
 const camE = new THREE.Euler();
 const camE2 = new THREE.Euler();
 const tgtP = new THREE.Vector3(), tgtS = new THREE.Vector3(), tgtQ = new THREE.Quaternion();
@@ -290,6 +290,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const hold = Math.max(door ? S(dp, 0.15, 0.19) * (1 - S(dp, rel - 0.02, rel + 0.06)) : 0, two);
     const kc = camera.worldToLocal(knob.current.copy(game.handle));
     const kt = kc.multiplyScalar(10).add(game.holding ? PP : GRIP);
+    if (game.holding && game.ball && !game.press) kt.y += BALL_R;
     const ks = 1 - Math.exp(-dt * 6);
     sm[0] += (game.look[0] - sm[0]) * ks;
     sm[1] += (game.look[1] - sm[1]) * ks;
@@ -330,7 +331,8 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     material.uniforms.uBound.value.set((hp[0] + SHOULDER[0]) / 2, (hp[1] + SHOULDER[1]) / 2, (hp[2] + SHOULDER[2]) / 2, half + 1.9);
     if (two > 0.01) {
       const kl = camera.worldToLocal(knob.current.copy(game.gripL)).multiplyScalar(10);
-      const hl: V3 = [-1.0 + (kl.x - PP.x + 1.0) * two, -4.5 + (kl.y + PP.y + 4.5) * two, -2.1 + (kl.z + PP.z + 2.1) * two];
+      const bl = game.ball && !game.press ? BALL_L : 0;
+      const hl: V3 = [-1.0 + (kl.x - PP.x + 1.0) * two, -4.5 + (kl.y + PP.y + bl + 4.5) * two, -2.1 + (kl.z + PP.z + 2.1) * two];
       const S2: V3 = [-SHOULDER[0], SHOULDER[1], SHOULDER[2]];
       clampArm(hl, S2);
       place(W2, 0, hl, -(-0.25 + (D[0] + 0.25) * two), 0.85 + (D[1] - 0.85) * two, -(-0.3 + (D[2] + 0.3) * two), true);

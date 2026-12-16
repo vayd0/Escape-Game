@@ -2,8 +2,10 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { EffectComposer, N8AO } from "@react-three/postprocessing";
-import { Stats } from "@react-three/drei";
+import { Bloom, EffectComposer, N8AO } from "@react-three/postprocessing";
+import { Stats, useProgress } from "@react-three/drei";
+import { SOUNDS } from "@/lib/soundList";
+import { VOICES } from "@/lib/voices";
 import House from "./House";
 import Space from "./Space";
 import Fight from "./Fight";
@@ -11,7 +13,7 @@ import Glue from "./Glue";
 import Watch from "./Watch";
 import Lose from "./Lose";
 import Sheet, { Sheet3D, openSettings } from "./Sheet";
-import { loop, sfx, sfxPause } from "@/lib/sfx";
+import { loop, preloadAll, sfx, sfxPause } from "@/lib/sfx";
 import Player from "./Player";
 import Hands from "./Hands";
 import Furniture from "./Furniture";
@@ -23,6 +25,8 @@ import { CHILD, game } from "@/lib/game";
 import { binds, keyIcon, keyLabel } from "@/lib/keys";
 import { voice } from "@/lib/voice";
 import { planX, planZ } from "@/lib/buildHouse";
+import Extras from "./Extras";
+import Ambiance from "./Ambiance";
 
 function Hint() {
   const el = useRef<HTMLDivElement>(null);
@@ -86,9 +90,9 @@ function FpsCap() {
     let id = 0, last = 0;
     const tick = (t: number) => {
       id = requestAnimationFrame(tick);
-      if (t - last < step - 1) return;
+      if (t - last < step - 4) return;
       if (t - last > step * 3) clock.elapsedTime = (t - step) / 1000;
-      last = t - last > step * 3 ? t : last + step;
+      last = t - last > step * 3 ? t : Math.max(last + step, t - 4);
       advance(t / 1000);
     };
     id = requestAnimationFrame(tick);
@@ -108,11 +112,11 @@ function Subtitle() {
       voice.pause(pz);
       sfxPause(pz);
       mus ??= { menu: loop("musique/musique_du_menu"), calm: loop("musique/ambiance_calme"), tense: loop("musique/ambiance_tension"), fight: loop("musique/combat"), space: loop("musique/espace") };
-      const duck = voice.current ? 0.3 : 1, play = game.started && !game.end && (!game.mini || game.mini === "sheet"), tense = game.timeLeft < 120;
+      const duck = voice.current ? 0.3 : 1, play = game.started && !game.end && (!game.mini || ["sheet", "lego", "fish", "whack", "tablet", "lapse"].includes(game.mini)), tense = game.timeLeft < 120;
       mus.menu.set(!game.started ? 0.2 : 0);
       mus.calm.set(play && !tense ? 0.09 * duck : 0);
       mus.tense.set(play && tense ? 0.12 * duck : 0);
-      mus.fight.set((game.fight || game.mini === "fight") && !game.won && !game.end ? 0.22 * (voice.current ? 0.5 : 1) : 0);
+      mus.fight.set((game.fight || game.mini === "fight") && !game.won && !game.end ? 0.22 * (voice.current ? 0.5 : 1) : 0, 0.9);
       const inSpace = game.mini === "space" && !game.end;
       mus.space.set(inSpace ? 0.35 * duck : 0);
       if (inSpace && performance.now() > alienAt) { if (alienAt) sfx("ambiance/alien", 0.12 + Math.random() * 0.1, 0.45 + Math.random() * 0.9, 900 + Math.random() * 2500); alienAt = performance.now() + 4000 + Math.random() * 7000; }
@@ -208,6 +212,147 @@ function TorchHint() {
     <div ref={el} className="torch-hint">
       <img src="/ui/souris-gauche.svg" alt="" />
       <span ref={txt}>Allumer</span>
+    </div>
+  );
+}
+
+function Loading() {
+  const { active, progress, total } = useProgress();
+  const box = useRef<HTMLDivElement>(null);
+  const obj = useRef<HTMLObjectElement>(null);
+  const st = useRef({ active, progress, total });
+  st.current = { active, progress, total };
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    const t0 = performance.now();
+    let id = 0, readyAt = 0, done = 0, shown = 0, last = t0;
+    const ids = Object.values(VOICES).map((v) => v.f), N = SOUNDS.length + ids.length;
+    preloadAll(SOUNDS, () => { done++; });
+    ids.forEach((f) => fetch(`/voix/${f}`, { cache: "force-cache" }).then((r) => r.blob()).catch(() => null).finally(() => { done++; }));
+    const tick = () => {
+      const now = performance.now(), fdt = Math.min(0.1, (now - last) / 1000), t = (now - t0) / 1000, { active: a, progress: pr, total: n } = st.current;
+      const files = n === 0 ? 0 : pr / 100;
+      const audio = Math.min(1, done / N);
+      const p = files * 0.45 + audio * 0.4 + (game.fridge ? 0.1 : 0) + (game.menuReady ? 0.05 : 0);
+      const target = t > 30 ? 1 : Math.min(1, p);
+      const root = obj.current?.contentDocument?.documentElement as unknown as SVGSVGElement | undefined;
+      if (t > 2 && root?.pauseAnimations) {
+        root.pauseAnimations();
+        shown = Math.min(target, shown + Math.min(fdt / 2, Math.max(0.004, (target - shown) * 0.08)));
+        root.setCurrentTime(2 + shown * 5.4);
+      }
+      const ready = shown >= 0.999 && (t > 30 || (!a && !!game.fridge && game.menuReady && done >= N));
+      if (ready && !readyAt) readyAt = now;
+      if (readyAt && now - readyAt > 400) {
+        box.current!.classList.add("hidden");
+        setTimeout(() => { game.loaded = true; setGone(true); }, 550);
+        return;
+      }
+      last = now;
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, []);
+  if (gone) return null;
+  return (
+    <div ref={box} className="loading-screen">
+      <object ref={obj} type="image/svg+xml" data="/ui/chargement.svg" aria-label="Chargement" />
+    </div>
+  );
+}
+
+function ExtraHelp() {
+  const el = useRef<HTMLDivElement>(null);
+  const esc = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let id = 0, last: unknown = null;
+    const tick = () => {
+      const help = game.cine || game.end ? [] : game.help;
+      if (help !== last) {
+        last = help;
+        el.current!.style.opacity = help.length ? "1" : "0";
+        if (help.length) el.current!.replaceChildren(...help.map((h) => {
+          const d = document.createElement("div");
+          h.icons.forEach((ic) => {
+            if (ic.startsWith("cap:")) { const c = document.createElement("span"); c.className = "help-cap"; c.textContent = ic.slice(4); d.append(c); }
+            else { const im = document.createElement("img"); im.src = ic; im.alt = ""; d.append(im); }
+          });
+          const t = document.createElement("span");
+          t.textContent = h.text;
+          d.append(t);
+          return d;
+        }));
+      }
+      esc.current!.style.display = game.mini === "whack" || game.mini === "tablet" ? "" : "none";
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return (
+    <>
+      <div ref={el} className="torch-hint glue-help" />
+      <div ref={esc} className="lego" style={{ display: "none" }}>
+        <button className="lego-x" onClick={() => window.dispatchEvent(new Event("whack-exit"))} aria-label="Quitter"><img src="/ui/touche-echap.svg" alt="" /></button>
+      </div>
+    </>
+  );
+}
+
+const SEG: Record<string, string> = { "0": "abcdef", "1": "bc", "2": "abdeg", "3": "abcdg", "4": "bcfg", "5": "acdfg", "6": "acdefg", "7": "abc", "8": "abcdefg", "9": "abcdfg" };
+const SEGP: Record<string, string> = { a: "4,2 20,2 17,6 7,6", b: "21,3 21,19 17,17 17,7", c: "21,21 21,37 17,33 17,23", d: "4,38 20,38 17,34 7,34", e: "3,21 7,23 7,33 3,37", f: "3,3 7,7 7,17 3,19", g: "4,20 7,18 17,18 20,20 17,22 7,22" };
+function Digits({ text }: { text: string }) {
+  let x = 0;
+  const parts = text.split("").map((ch, i) => {
+    if (ch === ":") { const g = <g key={i} transform={`translate(${x},0)`}><rect x="2" y="11" width="4" height="4" /><rect x="2" y="25" width="4" height="4" /></g>; x += 9; return g; }
+    const on = SEG[ch] ?? "";
+    const g = <g key={i} transform={`translate(${x},0) skewX(-6)`}>{Object.entries(SEGP).map(([k, p]) => <polygon key={k} points={p} className={on.includes(k) ? "on" : "off"} />)}</g>;
+    x += 26;
+    return g;
+  });
+  return <svg viewBox={`0 0 ${x} 40`} height="36">{parts}</svg>;
+}
+
+function DrunkHud() {
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let id = 0;
+    const tick = () => {
+      const on = game.drunkLeft > 0 && !game.cine && !game.end && game.menu < 0.5;
+      el.current!.style.opacity = on ? "1" : "0";
+      el.current!.style.top = `${(game.headlamp ? 150 : 60) - 27}px`;
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, []);
+  const [txt, setTxt] = useState("1:00");
+  useEffect(() => {
+    const iv = setInterval(() => setTxt(`${Math.floor(Math.ceil(game.drunkLeft) / 60)}:${String(Math.ceil(game.drunkLeft) % 60).padStart(2, "0")}`), 200);
+    return () => clearInterval(iv);
+  }, []);
+  return <div ref={el} className="drunk-timer"><Digits text={txt} /></div>;
+}
+
+function GlueHelp() {
+  const el = useRef<HTMLDivElement>(null);
+  const act = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let id = 0;
+    const tick = () => {
+      el.current!.style.opacity = game.gluePh ? "1" : "0";
+      if (game.gluePh) act.current!.textContent = game.gluePh === "build" ? "Glisser un morceau à sa place" : "Maintenir pour coller";
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return (
+    <div ref={el} className="torch-hint glue-help">
+      <div><img src="/ui/souris-gauche.svg" alt="" /><span ref={act} /></div>
+      <div><img src="/ui/souris-droit.svg" alt="" /><span>Maintenir et glisser pour tourner</span></div>
+      <div><img src="/ui/touche-Q.svg" alt="" /><img src="/ui/touche-D.svg" alt="" /><span>Tourner le vase</span></div>
     </div>
   );
 }
@@ -410,21 +555,28 @@ export default function Game() {
         <Watch />
         <Lose />
         <Sheet3D />
+        <Extras />
+        <Ambiance />
         <Outside />
         <Suspense fallback={null}>
           <Furniture />
         </Suspense>
         <Hands />
         <EffectComposer multisampling={0}>
-          <N8AO halfRes aoRadius={0.6} distanceFalloff={1} intensity={2.6} color="#3a2416" />
+          <N8AO ref={(p) => { if (p) { (p as unknown as { autoDetectTransparency: boolean }).autoDetectTransparency = false; p.configuration.transparencyAware = false; } }} halfRes aoRadius={0.6} distanceFalloff={1} intensity={2.6} color="#3a2416" />
+          <Bloom mipmapBlur luminanceThreshold={0.92} luminanceSmoothing={0.12} intensity={0.45} radius={0.7} />
           <Cartoon />
         </EffectComposer>
       </Canvas>
+      <Loading />
       <Hint />
       <Shards />
       <FightHud />
       <LegoGame />
       <TorchHint />
+      <GlueHelp />
+      <ExtraHelp />
+      <DrunkHud />
       <CrouchHint />
       <Headlamp />
       <Sheet />

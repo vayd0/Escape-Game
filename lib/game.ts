@@ -57,6 +57,7 @@ export const game = {
   carryKind: "",
   space: false,
   blink: 0,
+  flash: 0,
   astro: null as Object3D | null,
   vaseShards: [] as Object3D[],
   vacHeld: false,

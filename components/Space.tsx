@@ -201,11 +201,8 @@ export default function Space() {
           gm.position.copy(r.goal).addScaledVector(UP, Math.sin(now * 2) * 0.06 + r.hold * 0.35);
           gm.scale.setScalar(4 * (1 + r.hold * 0.25 + Math.sin(now * 30) * 0.03 * r.hold));
         } else {
-          const e = Math.min(1, r.got / 0.6);
-          gm.position.lerp(camera.position, e * 0.25);
-          gm.scale.setScalar(4 * (1 - e) + 0.01);
-          gm.rotation.y += dt * 12;
-          if (e >= 1) gm.visible = false;
+          gm.scale.setScalar(4 * (1.25 + r.got * 3));
+          gm.rotation.y += dt * 14;
         }
       }
       const moon = scene.getObjectByName("moon");
@@ -218,6 +215,11 @@ export default function Space() {
       if (r.t >= SHUT) enter();
       return;
     }
+    if (r.st === 5) {
+      game.flash = Math.max(0, 1 - r.t / 1.1);
+      if (r.t >= 1.1) { r.st = 0; game.space = false; game.flash = 0; }
+      return;
+    }
     if (r.st === 4) {
       game.blink = r.t < DARK ? 1 : Math.max(0, 1 - (r.t - DARK) / SHUT);
       if (r.t >= DARK + SHUT) { r.st = 0; game.space = false; }
@@ -228,6 +230,19 @@ export default function Space() {
       if (r.rb >= 0) game.blink = Math.max(game.blink, Math.min(1, r.rb / SHUT, (SHUT * 2 + 0.25 - r.rb) / SHUT));
       play(dt, now, r.t > DARK);
       shard(dt);
+      if (r.got >= 0) {
+        game.flash = Math.min(1, r.got / 0.18);
+        if (r.got >= 0.3) {
+          game.mini = "";
+          game.hint = game.hintHold = false;
+          game.blink = 0;
+          leave();
+          if (r.giant) r.giant.visible = false;
+          r.st = 5;
+          r.t = 0;
+        }
+        return;
+      }
       if (r.t > DARK && !game.locked) game.mini = "";
       if (game.mini !== "space") { r.st = 3; r.t = 0; game.hint = game.hintHold = false; game.hold = 0; }
     } else if (r.st === 3) {
@@ -278,7 +293,6 @@ export default function Space() {
     if (!r.giant || !r.src) { game.hint = false; return; }
     if (r.got >= 0) {
       r.got += dt;
-      if (r.got > 1.4) game.mini = "";
       return;
     }
     const near = r.ground && r.p.distanceTo(r.goal) < 1.1;
@@ -435,9 +449,20 @@ export default function Space() {
       a.rotation.z += (tz - a.rotation.z) * k;
     });
     const bob = r.ground ? Math.abs(Math.cos(r.ph)) * 0.035 * r.sp : 0;
-    r.body.position.y = bob - flex * 0.05;
+    const hd = r.got >= 0 ? 1 : r.hold;
+    if (hd > 0) {
+      r.b.copy(r.goal).sub(r.p);
+      r.b.addScaledVector(r.n, -r.b.dot(r.n));
+      if (r.b.lengthSq() > 1e-4) r.face.lerp(r.b.normalize(), k * hd).normalize();
+      r.legs[0].rotation.x += (-0.6 * hd) * k;
+      r.legs[1].rotation.x += (0.4 * hd) * k;
+      r.arms[1].rotation.x += (-1.5 * hd - r.arms[1].rotation.x) * k * hd;
+      r.arms[1].rotation.z += (0.15 - r.arms[1].rotation.z) * k * hd;
+      r.arms[0].rotation.x += (0.35 * hd - r.arms[0].rotation.x) * k * hd;
+    }
+    r.body.position.y = bob - flex * 0.05 - hd * 0.07;
     r.body.scale.set(5 * (1 + sq * 0.6), 5 * (1 - sq), 5 * (1 + sq * 0.6));
-    r.body.rotation.x += ((r.ground ? 0.14 * r.sp * Math.sign(mv) + flex * 0.25 : -0.12 + Math.sin(now * 3) * 0.05) - r.body.rotation.x) * k;
+    r.body.rotation.x += ((r.ground ? 0.14 * r.sp * Math.sign(mv) + flex * 0.25 + hd * 0.55 : -0.12 + Math.sin(now * 3) * 0.05) - r.body.rotation.x) * k;
     r.body.rotation.z = r.ground ? Math.sin(r.ph) * 0.06 * r.sp : 0;
     r.a.crossVectors(r.n, r.face);
     r.m.makeBasis(r.a, r.n, r.face);
@@ -447,7 +472,8 @@ export default function Space() {
 
   function camAt(out: THREE.Vector3) {
     const r = s.current;
-    return out.copy(r.p).addScaledVector(r.f, -1.9 * Math.cos(r.pitch)).addScaledVector(r.n, 1.9 * Math.sin(r.pitch) + 0.15);
+    const d = 1.9 - 0.85 * (r.got >= 0 ? 1 : r.hold);
+    return out.copy(r.p).addScaledVector(r.f, -d * Math.cos(r.pitch)).addScaledVector(r.n, d * Math.sin(r.pitch) + 0.15);
   }
 
   function follow(dt: number) {
@@ -455,7 +481,7 @@ export default function Space() {
     r.cp.lerp(camAt(r.b), 1 - Math.exp(-dt * 14));
     r.cu.lerp(r.n, k).normalize();
     camera.position.copy(r.cp);
-    r.b.copy(r.p).addScaledVector(r.n, 0.35);
+    r.b.copy(r.p).addScaledVector(r.n, 0.35).lerp(r.goal, 0.4 * (r.got >= 0 ? 1 : r.hold));
     r.m.lookAt(r.cp, r.b, r.cu);
     camera.quaternion.setFromRotationMatrix(r.m);
   }

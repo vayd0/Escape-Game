@@ -90,7 +90,7 @@ function Blink() {
     const tick = () => {
       const t = `scaleY(${game.blink})`;
       a.current!.style.transform = b.current!.style.transform = t;
-      box.current!.style.background = `rgba(13,11,18,${game.blink ** 8})`;
+      box.current!.style.background = game.flash > 0 ? `rgba(255,255,255,${game.flash})` : `rgba(13,11,18,${game.blink ** 8})`;
       id = requestAnimationFrame(tick);
     };
     tick();

@@ -157,6 +157,7 @@ const sofaMid = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
 const LEGO = new THREE.Vector3(planX(1046), 0.1, planZ(150)), kennelP = new THREE.Vector3();
+const fishUp = new THREE.Vector3(0, 1, 0), fishTip = new THREE.Vector3(), fishDir = new THREE.Vector3(), fishBase = new THREE.Vector3();
 const TUB = new THREE.Vector3(planX(185), 0.2, planZ(462));
 const LS = 1.6, ST = 0.016 * LS, LSLOTS = [[4, 0, 0], [8, 0, 0], [12, 0, 0], [1, 0, Math.PI / 2], [15, 0, Math.PI / 2]];
 const legoPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), legoNdc = new THREE.Vector2(), legoP = new THREE.Vector3(), legoRay = new THREE.Raycaster(), legoE = new THREE.Euler();
@@ -445,7 +446,7 @@ export default function House() {
     const fr = fishRef.current;
     const hkRing = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 24), new THREE.MeshStandardMaterial({ color: 0xe8423a, roughness: 0.35 }));
     hkRing.rotation.x = Math.PI / 2;
-    const hkLine = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 4, 5).translate(0, 2, 0), new THREE.MeshBasicMaterial({ color: 0xf4f1ea }));
+    const hkLine = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 1, 5).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xf4f1ea }));
     fr.hook.add(hkRing, hkLine);
     fr.hook.traverse((o) => { o.frustumCulled = false; });
     fr.hook.position.set(0, -50, 0);
@@ -623,10 +624,14 @@ export default function House() {
     const fr = fishRef.current;
     if (fr.on) {
       const sh = fr.sh!;
+      const rg = c.keys.find((q) => q.id === "rod")!.g;
       if (game.mini !== "fish") {
         fr.on = false;
         fr.hook.position.set(0, -50, 0);
         gl.domElement.style.cursor = "";
+        game.holding = false;
+        rg.visible = game.hand >= 0 && game.keys[game.hand] === "rod";
+        (rg.userData.line as THREE.Object3D[]).forEach((o) => { o.visible = true; });
       } else {
         const kc = 1 - Math.exp(-delta * 4);
         fr.cam = Math.min(1, fr.cam + delta * 1.5);
@@ -659,6 +664,24 @@ export default function House() {
             window.dispatchEvent(new Event("lego-done"));
           }
         }
+        const e = THREE.MathUtils.smoothstep(fr.cam, 0, 1);
+        camera.updateMatrixWorld();
+        camera.localToWorld(fishBase.set(0.3 * (1 - e), -0.7 + 0.42 * e, -0.34));
+        fishDir.copy(fishTip.copy(hk).setY(hk.y + 0.55)).sub(fishBase).normalize();
+        rg.quaternion.setFromUnitVectors(fishUp, fishDir);
+        rg.scale.setScalar(0.8);
+        rg.position.copy(fishBase).addScaledVector(fishDir, 0.4);
+        rg.visible = true;
+        (rg.userData.line as THREE.Object3D[]).forEach((o) => { o.visible = false; });
+        rg.updateMatrixWorld();
+        rg.localToWorld(fishTip.set(0, 0.51, 0));
+        const hl = fr.hook.children[1];
+        fishTip.sub(hk);
+        hl.scale.y = fishTip.length();
+        hl.quaternion.setFromUnitVectors(fishUp, fishTip.normalize());
+        game.holding = true;
+        game.handle.copy(fishBase).addScaledVector(fishDir, 0.06);
+        game.gripL.copy(fishBase).addScaledVector(fishDir, 0.24);
         gl.shadowMap.needsUpdate = true;
       }
     }
@@ -796,7 +819,7 @@ export default function House() {
         }
       }
     }
-    if (held) {
+    if (held && !fr.on) {
       if (held.parent !== scene) scene.attach(held);
       if (!held.userData.inHand) held.traverse((o) => { if (o.userData.fpMat) (o as THREE.Mesh).material = o.userData.fpMat; });
       held.userData.inHand = true;
@@ -970,6 +993,10 @@ export default function House() {
         fr.done = false;
         fr.lift = fr.dip = -1;
         fr.cam = 0;
+        const rg = c.keys.find((q) => q.id === "rod")!.g;
+        scene.attach(rg);
+        rg.traverse((o) => { if (o.userData.fpMat) (o as THREE.Mesh).material = o.userData.fpMat; });
+        rg.userData.inHand = true;
         fr.aim.copy(TUB);
         fr.hook.position.copy(TUB);
         game.mini = "fish";

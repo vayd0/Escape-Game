@@ -4,9 +4,12 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { planX, planZ } from "@/lib/buildHouse";
 import { game } from "@/lib/game";
+import { voice } from "@/lib/voice";
+import { sfx, sfxPick } from "@/lib/sfx";
 import { binds } from "@/lib/keys";
 
-const SHUT = 0.14, DARK = 1, INTRO = 3.4;
+const SHUT = 0.14, DARK = 1, INTRO = 6;
+const gP = new THREE.Vector3(), gT = new THREE.Vector3();
 const Y0 = 0.743, LZ = planZ(471), XMIN = planX(1004), XMAX = planX(1096);
 const P0 = planX(1062), E0 = planX(1022), GLUE_X = planX(1005);
 const SPEED = 0.3, JUMP = 1.4, GRAV = 7, ATK = 0.42;
@@ -71,7 +74,7 @@ function pose(R: Rig, dt: number, o: Pose) {
 
 export default function Fight() {
   const { scene, camera, gl } = useThree();
-  const s = useRef({
+  const s = useRef({ said: false,
     st: 0, t: 0, ph: "intro", kt: 0, it: 0, ft: 0,
     keys: new Set<string>(), fire: false, jump: false,
     me: null as Rig | null, foe: null as Rig | null, eyes: [] as THREE.MeshStandardMaterial[],
@@ -164,7 +167,7 @@ export default function Fight() {
       r.t = 0;
     }
     r.t += Math.min(delta, 0.1);
-    game.fight = r.st === 2 && (r.ph === "fight" || r.ph === "ko" || (r.ph === "intro" && r.it > 0.55));
+    game.fight = r.st === 2 && (r.ph === "fight" || r.ph === "ko" || (r.ph === "intro" && r.it > 0.75));
     if (r.st === 1) {
       game.blink = Math.min(1, r.t / SHUT);
       if (r.t >= SHUT) enter();
@@ -185,7 +188,7 @@ export default function Fight() {
       r.jump = r.fire = false;
       return;
     }
-    if (r.ph === "intro" && r.t > DARK) { r.it = Math.min(1, r.it + dt / INTRO); if (r.it >= 1) { r.ph = "fight"; r.ft = 0; } }
+    if (r.ph === "intro" && r.t > DARK) { r.it = Math.min(1, r.it + dt / INTRO); if (!r.said && r.it > 0.7) { r.said = true; voice.play("VO-69", "high"); } if (r.it >= 1) { r.ph = "fight"; r.ft = 0; } }
     if (r.ph === "fight") r.ft += dt;
     const live = r.ph === "fight" || r.ph === "loot";
     game.fightMsg = r.ph === "fight" && r.ft < 1.3 ? "FIGHT !" : r.ph === "ko" && r.kt < 2.4 ? "K.O." : "";
@@ -196,7 +199,7 @@ export default function Fight() {
       r.kt += dt;
       const off = THREE.MathUtils.smoothstep(r.kt, 1.4, 2.8);
       r.eyes.forEach((m) => { m.emissiveIntensity = 1.6 * (1 - off); m.color.setRGB(1 - 0.85 * off, 0.23 * (1 - off) + 0.03, 0.16 * (1 - off) + 0.03); });
-      if (r.kt > 4.2) { r.ph = "loot"; game.won = true; game.glueLit = 1; r.cyaw = 0; r.cpitch = 0.45; r.head = -Math.PI / 2; }
+      if (r.kt > 4.2) { voice.play("VO-112", "high"); r.ph = "loot"; game.won = true; game.glueLit = 1; r.cyaw = 0; r.cpitch = 0.45; r.head = -Math.PI / 2; }
     }
     camShot(dt);
     if (r.ph === "loot") loot();
@@ -250,7 +253,7 @@ export default function Fight() {
       if (a < 0.38) { const w = smoother(a / 0.38); arm = -1.05 + w * 1.6; twist = w * 0.55; armZ = 0.25 + w * 0.35; step = -w * 0.5; }
       else if (a < 0.55) { const w = smoother((a - 0.38) / 0.17); arm = 0.55 - w * 2.25; twist = 0.55 - w * 1.0; armZ = 0.6 - w * 0.55; step = -0.5 + w * 1.5; }
       else { const w = smoother((a - 0.55) / 0.45); arm = -1.7 + w * 0.65; twist = -0.45 * (1 - w); armZ = 0.05 + w * 0.2; step = 1 - w; }
-      if (!r.fired && a >= 0.46) { r.fired = true; fire(); }
+      if (!r.fired && a >= 0.46) { r.fired = true; fire(); sfx("combat/whoosh", 0.5, 1.1); }
       if (r.atk >= 1) r.atk = -1;
     }
     if (r.heal) {
@@ -370,12 +373,13 @@ export default function Fight() {
         b.m.visible = false;
         b.trail!.forEach((t) => { t.visible = false; });
         spark(b.m.position, 0x9ff6ff, 1.4);
+        sfxPick(["combat/coup", "combat/coup_2"], 0.7, 0.1);
         game.ehp = Math.max(0, game.ehp - 0.1);
         const weak = 1 - game.ehp;
         r.etT = Math.min(1.1, r.etT + 0.35 + weak * 0.5);
         r.ex -= 0.012 + weak * 0.025;
         r.ew = -1;
-        if (game.ehp <= 0) { r.ph = "ko"; r.kt = 0; r.down = 99; }
+        if (game.ehp <= 0) { r.ph = "ko"; r.kt = 0; r.down = 99; sfx("combat/ko", 0.8); }
       } else if (b.m.position.y < Y0 || b.m.position.x < XMIN - 0.15) { b.on = false; b.m.visible = false; b.trail!.forEach((t) => { t.visible = false; }); if (b.m.position.y < Y0) spark(b.m.position, 0x5fe8ff, 0.8); }
     }
     for (const st of r.sticks) {
@@ -387,7 +391,9 @@ export default function Fight() {
         st.on = false;
         st.m.visible = false;
         spark(st.m.position, 0xffb04a, 1);
+        sfxPick(["combat/coup", "combat/coup_2"], 0.6, 0.1);
         game.fhp = Math.max(0, game.fhp - 0.15);
+        voice.random(["VO-113a", "VO-113b"], "low");
         r.flinch = 0.25;
         r.px += 0.03;
         if (game.fhp < 0.25) r.heal = true;
@@ -445,10 +451,17 @@ export default function Fight() {
       faceShot(r.a, r.b, 0.065);
       r.a.y += 0.004;
       r.a.z -= 0.025;
+      game.duel!.glue.updateMatrixWorld(true);
+      game.duel!.glue.getWorldPosition(gT);
+      gP.copy(gT).add(r.cp.set(0.05, 0.04, -0.14));
+      const g1 = smoother(THREE.MathUtils.clamp((r.it - 0.14) / 0.16, 0, 1));
+      const g2 = smoother(THREE.MathUtils.clamp((r.it - 0.46) / 0.54, 0, 1));
+      r.a.lerp(gP, g1);
+      r.b.lerp(gT, g1);
+      r.a.lerp(gT, 0.18 * THREE.MathUtils.smoothstep(r.it, 0.28, 0.46));
       side(r.cp, r.ct);
-      const e = smoother(THREE.MathUtils.clamp((r.it - 0.22) / 0.78, 0, 1));
-      r.cp.lerpVectors(r.a, r.cp, e).y += Math.sin(Math.PI * e) * 0.06;
-      r.ct.lerpVectors(r.b, r.ct, e);
+      r.cp.lerpVectors(r.a, r.cp, g2).y += Math.sin(Math.PI * g2) * 0.06;
+      r.ct.lerpVectors(r.b, r.ct, g2);
     } else if (r.ph === "ko" && r.kt > 0.5) {
       faceShot(r.a, r.b, 0.075);
       r.a.z -= 0.04;
@@ -514,7 +527,7 @@ export default function Fight() {
     r.ph = "intro";
     r.it = 0;
     r.up.set(0, 1, 0);
-    r.px = P0; r.pz = LZ; r.py = 0; r.vy = 0; r.atk = -1; r.flinch = 0; r.heal = false; r.face = -1; r.land = 0;
+    r.px = P0; r.pz = LZ; r.py = 0; r.vy = 0; r.atk = -1; r.said = false; r.flinch = 0; r.heal = false; r.face = -1; r.land = 0;
     r.ex = E0; r.egoal = E0; r.etT = r.et = 0; r.fall = 0; r.kneel = 0; r.down = 0; r.eth = 2; r.ew = -1; r.ewalk = 0; r.ethrow = 0;
     game.fhp = game.ehp = 1;
     r.eyes.forEach((m) => { m.emissiveIntensity = 1.6; m.color.setHex(0xff3b2a); });

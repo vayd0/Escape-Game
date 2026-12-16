@@ -38,11 +38,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .toggle.back { justify-content: center; }
 .game.in-menu .inv { opacity: 0; }
 .shards { position: fixed; z-index: 5; right: 110px; bottom: 130px; font: 400 32px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; pointer-events: none; transition: opacity 0.3s; }
-.fade { position: fixed; inset: 0; z-index: 8; background: #000; opacity: 0; pointer-events: none; }
-.torch-hint { position: fixed; z-index: 5; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; font: 400 28px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+.fade { position: fixed; inset: 0; z-index: 8; width: 100%; height: 100%; pointer-events: none; }
+.torch-hint { position: fixed; z-index: 5; left: 120px; top: 30px; display: flex; align-items: center; gap: 10px; font: 400 28px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
 .torch-hint img { height: 44px; }
 .lego { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 28px 0 40px; pointer-events: none; animation: lego-in 0.35s ease-out; user-select: none; }
 .lego button { pointer-events: auto; }
+.lego .toggle.back { position: absolute; left: 30px; bottom: 40px; }
 .lego-x { position: absolute; top: 24px; right: 30px; padding: 0; border: 0; background: none; cursor: pointer; }
 .lego-x img { display: block; height: 58px; }
 @keyframes lego-in { from { opacity: 0; } to { opacity: 1; } }
@@ -69,7 +70,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .fight.low .fme .ffill { background: linear-gradient(#ffe2a8, #ffb03a 45%, #e0701a); animation: fpulse 0.5s ease-in-out infinite alternate; }
 @keyframes fpulse { to { filter: brightness(1.5); } }
 .fvs { position: absolute; top: 26px; left: 50%; transform: translateX(-50%) rotate(-6deg) skewX(-8deg); font-family: var(--font-fight), Impact, sans-serif; font-size: 64px; letter-spacing: 2px; background: linear-gradient(#fff6b0 10%, #ffd23f 45%, #ff7a1a 55%, #d42a2a 95%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 3px #1a1530; filter: drop-shadow(0 5px 0 #1a1530) drop-shadow(0 0 12px rgba(255, 160, 40, 0.7)); }
-.fmsg { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-family: var(--font-fight), Impact, sans-serif; font-size: 150px; letter-spacing: 6px; transform: rotate(-4deg) skewX(-10deg); background: linear-gradient(#ffffff 8%, #fff09a 30%, #ffb020 50%, #e2401a 52%, #ff8a2a 80%, #ffd23f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 5px #1a1530; filter: drop-shadow(0 8px 0 #1a1530) drop-shadow(0 0 26px rgba(255, 110, 30, 0.85)); }
+.fmsg { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-family: var(--font-fight), Impact, sans-serif; font-size: 150px; letter-spacing: 6px; transform: none; background: linear-gradient(#ffffff 8%, #fff09a 30%, #ffb020 50%, #e2401a 52%, #ff8a2a 80%, #ffd23f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 5px #1a1530; filter: drop-shadow(0 8px 0 #1a1530) drop-shadow(0 0 26px rgba(255, 110, 30, 0.85)); }
 .fight.heal .fme .ftrack { box-shadow: 0 5px 0 #1a1530, 0 0 0 3px #1a1530, 0 0 22px 6px rgba(120, 255, 160, 0.9); }
 .fight.heal .fme .ffill { animation: fheal 0.35s linear infinite; background: linear-gradient(90deg, #4fd67a, #d8ffe2, #4fd67a); background-size: 200% 100%; }
 @keyframes fheal { to { background-position: -200% 0; } }
@@ -79,3 +80,36 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .fkeys { position: absolute; left: 30px; bottom: 28px; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-fight), Impact, sans-serif; font-size: 30px; letter-spacing: 1px; text-shadow: 0 3px 0 #1a1530; }
 .fkeys span { display: flex; align-items: center; gap: 10px; }
 .fkeys img { height: 42px; }
+.end { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgba(10, 8, 20, 0.7); color: #fff; text-align: center; }
+.end h1 { margin: 0; font: 400 72px/1 var(--font-fight), Impact, sans-serif; letter-spacing: 2px; text-shadow: 0 5px 0 #1a1530; }
+.end.win h1 { color: #ffd34a; }
+.end.lose h1 { color: #ff5a4a; }
+.end p { margin: 0; font: 400 30px/1.2 var(--font-gribouille), "Comic Sans MS", sans-serif; }
+.end button { margin-top: 10px; padding: 12px 34px; border: 0; border-radius: 999px; background: #fff6e4; color: #2a1c14; font: 400 32px/1 var(--font-fight), Impact, sans-serif; cursor: pointer; }
+.subtitle { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 30; max-width: 60vw; color: #fff; font: 400 20px/1.25 var(--font-gribouille), "Comic Sans MS", sans-serif; text-align: center; text-shadow: 0 2px 0 #000, 0 0 6px rgba(0,0,0,0.9), 0 0 2px #000; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+
+.sheet-icon { position: fixed; z-index: 5; right: 332px; bottom: 22px; width: 84px; pointer-events: none; }
+.sheet-icon img { width: 100%; display: block; transform: rotate(-8deg); filter: drop-shadow(0 4px 6px rgba(0,0,0,0.35)); }
+.kcap { position: absolute; display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 27px; padding: 0 8px 0 11px; box-sizing: border-box; font: 400 18px/1 var(--font-gribouille), 'Comic Sans MS', sans-serif; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,0.35); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 117 91' preserveAspectRatio='none'%3E%3Cpath d='M2.26219 37.7507C-5.47731 19.9204 7.59204 0 27.0296 0H89.3759C104.288 0 116.376 12.0883 116.376 27V64C116.376 78.9117 104.288 91 89.3759 91H43.09C32.3347 91 22.6051 84.6166 18.3226 74.7507L2.26219 37.7507Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 117 91' preserveAspectRatio='none'%3E%3Cpath d='M2.26219 37.7507C-5.47731 19.9204 7.59204 0 27.0296 0H89.3759C104.288 0 116.376 12.0883 116.376 27V64C116.376 78.9117 104.288 91 89.3759 91H43.09C32.3347 91 22.6051 84.6166 18.3226 74.7507L2.26219 37.7507Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.3)); }
+.kcap.tab { left: -10px; bottom: 0; background: #3f8fd6; min-width: 46px; }
+.slot-keys { position: fixed; z-index: 6; right: 20px; bottom: 20px; width: 300px; height: 94px; pointer-events: none; }
+.slot-keys .kcap { top: -8px; }
+.slot-keys .k1 { left: 14px; background: #e8a21c; }
+.slot-keys .k2 { left: 120px; background: #e2553f; }
+.slot-keys .k3 { left: 226px; background: #4caf50; }
+.game.in-menu .sheet-icon, .game.in-menu .slot-keys { opacity: 0; }
+.sheet-icon .writing { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -4px) rotate(-4deg); white-space: nowrap; font: 400 22px/1 var(--font-gribouille), 'Comic Sans MS', sans-serif; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.45); transition: opacity 0.3s; opacity: 0; }
+.sheet-icon .writing i { font-style: normal; animation: wdot 1.2s infinite; opacity: 0; }
+.sheet-icon .writing i:nth-child(2) { animation-delay: 0.2s; }
+.sheet-icon .writing i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes wdot { 0%, 20% { opacity: 0; } 40%, 100% { opacity: 1; } }
+.sheet-icon .ring { position: absolute; left: -34px; top: -26px; width: 150px; height: 130px; overflow: visible; pointer-events: none; }
+.sheet-icon .ring path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 420; stroke-dashoffset: 420; transition: stroke-dashoffset 0.45s ease-out; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.3)); }
+.sheet-icon.on .ring path { stroke-dashoffset: 0; }
+.slot-keys .ring { position: absolute; width: 144px; height: 124px; overflow: visible; pointer-events: none; }
+.slot-keys .ring path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 420; stroke-dashoffset: 420; transition: stroke-dashoffset 0.45s ease-out; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.3)); }
+.slot-keys .ring.on path { stroke-dashoffset: 0; }
+.headlamp { position: fixed; z-index: 5; left: 24px; top: 18px; display: flex; align-items: center; gap: 12px; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+.headlamp svg { width: 78px; height: 62px; filter: drop-shadow(0 3px 0 rgba(0,0,0,0.35)); }
+.headlamp span { font: 400 28px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.45); white-space: nowrap; transition: opacity 0.6s; }
+.game.in-menu .headlamp { opacity: 0 !important; }

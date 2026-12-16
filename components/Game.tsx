@@ -7,6 +7,11 @@ import { Stats } from "@react-three/drei";
 import House from "./House";
 import Space from "./Space";
 import Fight from "./Fight";
+import Glue from "./Glue";
+import Watch from "./Watch";
+import Lose from "./Lose";
+import Sheet, { Sheet3D, openSettings } from "./Sheet";
+import { loop, sfx, sfxPause } from "@/lib/sfx";
 import Player from "./Player";
 import Hands from "./Hands";
 import Furniture from "./Furniture";
@@ -16,6 +21,8 @@ import LegoGame from "./LegoGame";
 import Menu from "./Menu";
 import { CHILD, game } from "@/lib/game";
 import { binds, keyIcon, keyLabel } from "@/lib/keys";
+import { voice } from "@/lib/voice";
+import { planX, planZ } from "@/lib/buildHouse";
 
 function Hint() {
   const el = useRef<HTMLDivElement>(null);
@@ -41,9 +48,17 @@ function Hint() {
       cap.current!.textContent = keyLabel(binds.interact);
       ring.current!.style.strokeDashoffset = `${100 - game.hold * 100}`;
       if (game.hint) {
-        s.left = `${(game.hintPos.x + 1) * 50}%`;
-        s.top = `${(1 - game.hintPos.y) * 50}%`;
-        s.transform = `translate(-50%, -50%) perspective(400px) rotateY(${game.hintTilt[0]}rad) rotateX(${game.hintTilt[1]}rad) rotate(-1.5deg) scale(0.45)`;
+        if (game.mini) {
+          s.left = "28px";
+          s.top = "calc(100% - 60px)";
+          s.transform = "translate(0, -50%) rotate(-1.5deg) scale(0.45)";
+          s.transformOrigin = "left center";
+        } else {
+          s.left = `${(game.hintPos.x + 1) * 50}%`;
+          s.top = `${(1 - game.hintPos.y) * 50}%`;
+          s.transform = `translate(-50%, -50%) perspective(400px) rotateY(${game.hintTilt[0]}rad) rotateX(${game.hintTilt[1]}rad) rotate(-1.5deg) scale(0.45)`;
+          s.transformOrigin = "";
+        }
       }
       id = requestAnimationFrame(tick);
     };
@@ -80,6 +95,57 @@ function FpsCap() {
     return () => cancelAnimationFrame(id);
   }, [advance, clock]);
   return null;
+}
+
+let mus: null | Record<"menu" | "calm" | "tense" | "fight" | "space", ReturnType<typeof loop>> = null;
+
+function Subtitle() {
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let id = 0, last = "", alienAt = 0;
+    const tick = () => {
+      const pz = game.started && !game.locked && !game.mini && !game.end && !game.cine;
+      voice.pause(pz);
+      sfxPause(pz);
+      mus ??= { menu: loop("musique/musique_du_menu"), calm: loop("musique/ambiance_calme"), tense: loop("musique/ambiance_tension"), fight: loop("musique/combat"), space: loop("musique/espace") };
+      const duck = voice.current ? 0.3 : 1, play = game.started && !game.end && (!game.mini || game.mini === "sheet"), tense = game.timeLeft < 120;
+      mus.menu.set(!game.started ? 0.2 : 0);
+      mus.calm.set(play && !tense ? 0.09 * duck : 0);
+      mus.tense.set(play && tense ? 0.12 * duck : 0);
+      mus.fight.set((game.fight || game.mini === "fight") && !game.won && !game.end ? 0.22 * (voice.current ? 0.5 : 1) : 0);
+      const inSpace = game.mini === "space" && !game.end;
+      mus.space.set(inSpace ? 0.35 * duck : 0);
+      if (inSpace && performance.now() > alienAt) { if (alienAt) sfx("ambiance/alien", 0.12 + Math.random() * 0.1, 0.45 + Math.random() * 0.9, 900 + Math.random() * 2500); alienAt = performance.now() + 4000 + Math.random() * 7000; }
+      if (!inSpace) alienAt = 0;
+      const c = voice.current, txt = c ? (voice.debug ? `[${c.id}] ` : "") + c.text : "";
+      if (txt !== last) { last = txt; el.current!.textContent = txt; el.current!.style.opacity = txt ? "1" : "0"; }
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return <div ref={el} className="subtitle" />;
+}
+
+function End() {
+  const [end, setEnd] = useState("");
+  useEffect(() => {
+    let id = 0;
+    const tick = () => {
+      if (game.end) setEnd(game.end);
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, []);
+  if (!end || end === "lose" || end === "win") return null;
+  return (
+    <div className={`end ${end}`}>
+      <h1>{end === "win" ? "Le vase est réparé !" : "17:15… Mamie est rentrée !"}</h1>
+      <p>{end === "win" ? `Tous les morceaux en ${Math.floor((900 - game.timeLeft) / 60)} min ${String(Math.floor(900 - game.timeLeft) % 60).padStart(2, "0")} s` : `Tu n'as retrouvé que ${game.shards} morceaux sur 15`}</p>
+      <button onClick={() => location.reload()}>Rejouer</button>
+    </div>
+  );
 }
 
 function Resume() {
@@ -146,6 +212,59 @@ function TorchHint() {
   );
 }
 
+function Headlamp() {
+  const el = useRef<HTMLDivElement>(null);
+  const txt = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let id = 0, t0 = 0;
+    const full = "Lampe frontale équipée...";
+    const tick = () => {
+      const now = performance.now();
+      if (game.headlamp && !t0) t0 = now;
+      el.current!.style.opacity = game.headlamp && !game.cine && game.menu < 0.5 ? "1" : "0";
+      if (t0) {
+        const u = (now - t0) / 1000;
+        txt.current!.textContent = full.slice(0, Math.floor(u * 22));
+        txt.current!.style.opacity = u > full.length / 22 + 2 ? "0" : "1";
+      }
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return (
+    <div ref={el} className="headlamp">
+      <i style={{ width: 96 }} />
+      <span ref={txt} />
+    </div>
+  );
+}
+
+function CrouchHint() {
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let id = 0, t0 = 0, done = false;
+    const sx = planX(598), sz = planZ(321);
+    const tick = () => {
+      const now = performance.now();
+      if (!done && !t0 && game.locked && !game.mini && !game.cine && Math.hypot(game.feet.x - sx, game.feet.z - sz) < 1.8) t0 = now;
+      if (t0 && !done && (game.crouch || now - t0 > 6000)) done = true;
+      el.current!.style.opacity = t0 && !done && game.locked ? "1" : "0";
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return (
+    <div ref={el} className="hint" style={{ position: "fixed", left: 28, top: "calc(100% - 60px)", transform: "translate(0, -50%) rotate(-1.5deg) scale(0.45)", transformOrigin: "left center", transition: "opacity 0.3s" }}>
+      <span className="key">
+        <span className="cap">{keyLabel(binds.crouch)}</span>
+      </span>
+      <span className="lbl">S&apos;accroupir</span>
+    </div>
+  );
+}
+
 function FightHud() {
   const el = useRef<HTMLDivElement>(null);
   const me = useRef<HTMLDivElement>(null);
@@ -166,7 +285,7 @@ function FightHud() {
       foeT.current!.style.width = `${tr.foe * 100}%`;
       el.current!.classList.toggle("low", game.fhp < 0.25);
       el.current!.classList.toggle("heal", game.fheal);
-      if (msg.current!.textContent !== game.fightMsg) { msg.current!.textContent = game.fightMsg; if (game.fightMsg) msg.current!.animate([{ transform: "scale(2.4) rotate(-8deg)", opacity: 0 }, { transform: "scale(0.9) rotate(-4deg)", opacity: 1, offset: 0.7 }, { transform: "scale(1) rotate(-4deg)", opacity: 1 }], { duration: 420, easing: "ease-out" }); }
+      if (msg.current!.textContent !== game.fightMsg) { msg.current!.textContent = game.fightMsg; if (game.fightMsg) msg.current!.animate([{ transform: "scale(2.4)", opacity: 0 }, { transform: "scale(0.9)", opacity: 1, offset: 0.7 }, { transform: "scale(1)", opacity: 1 }], { duration: 420, easing: "ease-out" }); }
       id = requestAnimationFrame(tick);
     };
     tick();
@@ -186,12 +305,31 @@ function FightHud() {
 
 function Shards() {
   const el = useRef<HTMLDivElement>(null);
-  const fade = useRef<HTMLDivElement>(null);
+  const fade = useRef<HTMLCanvasElement>(null);
+  const lastFade = useRef(-1);
   useEffect(() => {
     let id = 0;
     const tick = () => {
       if (el.current!.textContent !== `${game.shards}/15`) { if (el.current!.textContent) el.current!.animate([{ transform: "scale(1.6)" }, { transform: "scale(1)" }], { duration: 450, easing: "ease-out" }); el.current!.textContent = `${game.shards}/15`; }
-      fade.current!.style.opacity = `${game.fade}`;
+      if (game.fade !== lastFade.current) {
+        lastFade.current = game.fade;
+        const cv = fade.current!, w = innerWidth, h = innerHeight;
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        const g = cv.getContext("2d")!, T = 64, cols = Math.ceil(w / T), rows = Math.ceil(h / T);
+        g.clearRect(0, 0, w, h);
+        g.fillStyle = "#000";
+        if (game.fade >= 0.999) g.fillRect(0, 0, w, h);
+        else if (game.fade > 0.001)
+          for (let y = 0; y < rows; y++)
+            for (let x = 0; x < cols; x++) {
+              const d = (x + y) / (cols + rows - 2 || 1);
+              const u = Math.min(1, Math.max(0, (game.fade - d * 0.55) / 0.45));
+              if (u <= 0) continue;
+              const k = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+              const sz = T * k * 1.03;
+              g.fillRect(x * T + (T - sz) / 2, y * T + (T - sz) / 2, sz, sz);
+            }
+      }
       el.current!.style.opacity = game.started && !game.cine && game.menu < 0.5 ? "1" : "0";
       id = requestAnimationFrame(tick);
     };
@@ -200,7 +338,7 @@ function Shards() {
   }, []);
   return (
     <>
-      <div ref={fade} className="fade" />
+      <canvas ref={fade} className="fade" />
       <div ref={el} className="shards" />
     </>
   );
@@ -213,7 +351,7 @@ export default function Game() {
   const [settings, setSettings] = useState(false);
 
   useEffect(() => {
-    const open = () => setSettings(true);
+    const open = () => openSettings();
     window.addEventListener("menu-settings", open);
     return () => window.removeEventListener("menu-settings", open);
   }, []);
@@ -268,6 +406,10 @@ export default function Game() {
         <House />
         <Space />
         <Fight />
+        <Glue />
+        <Watch />
+        <Lose />
+        <Sheet3D />
         <Outside />
         <Suspense fallback={null}>
           <Furniture />
@@ -283,8 +425,13 @@ export default function Game() {
       <FightHud />
       <LegoGame />
       <TorchHint />
+      <CrouchHint />
+      <Headlamp />
+      <Sheet />
       <Blink />
       <Resume />
+      <End />
+      <Subtitle />
       <svg className="inv" viewBox="0 0 1401 438" aria-hidden>
         <path d="M0 324.534V100.638C0 61.3707 30.2873 28.7511 69.4464 25.8435L330.505 6.4595C376.282 3.06052 414.344 41.2113 410.84 86.9798L389.984 359.347C386.723 401.941 348.596 433.213 306.187 428.077L65.9838 398.99C28.3247 394.43 0 362.468 0 324.534Z" />
         <path d="M913.966 339.551L887.445 82.5513C883.499 44.3138 851.282 15.25 812.841 15.25H588.159C549.718 15.25 517.501 44.3138 513.555 82.5514L487.034 339.551C482.47 383.783 517.172 422.25 561.638 422.25H839.362C883.828 422.25 918.53 383.783 913.966 339.551Z" />

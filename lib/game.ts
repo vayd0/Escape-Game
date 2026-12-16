@@ -1,4 +1,4 @@
-import { Matrix4, Vector3, type Box3, type Object3D } from "three";
+import { Matrix4, Vector3, type Box3, type Object3D, type Quaternion } from "three";
 
 export const CHILD = {
   height: 0.95,
@@ -23,6 +23,7 @@ export const game = {
   mini: "",
   handW: new Matrix4(),
   feet: new Vector3(),
+  spawn: new Vector3(4.5, 0.06, 0),
   locked: false,
   dark: 0,
   sketch: true,
@@ -61,10 +62,21 @@ export const game = {
   ehp: 1,
   won: false,
   spaceDone: false,
+  timeLeft: 900,
+  ready: false,
+  end: "",
   glueLit: 0,
   fightMsg: "",
   fheal: false,
   duel: null as null | { me: Object3D; foe: Object3D; glue: Object3D },
+  finish: (_k: string) => {},
+  seen: new Set<string>(),
+  done: new Set<string>(),
+  sheet: false,
+  headlamp: false,
+  sheetHeld: false,
+  lose: null as null | { path: Vector3[]; lean: Vector3; door: Vector3; front: Vector3; look: Vector3; open: (i: number, v: boolean) => void },
+  vase: null as null | { mesh: Object3D; shards: Object3D[]; label: Object3D; home: Vector3; lp: Vector3; lq: Quaternion },
   blink: 0,
   flash: 0,
   resume: false,
@@ -78,6 +90,7 @@ export const game = {
   cine: false,
   fade: 0,
   lock: () => {},
+  lockPending: false,
   started: false,
   settings: false,
   menu: 1,

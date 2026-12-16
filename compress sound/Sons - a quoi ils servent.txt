@@ -1,0 +1,119 @@
+MAMIE DANS L'ASPI – SONS
+=========================
+
+Format : nom du fichier = à quoi il sert dans le jeu  (titre sur Envato)
+Tous les sons viennent d'Envato, sous licence du projet « Mamie dans l'aspi ».
+Plusieurs fichiers numérotés (_01, _02…) = des variantes : en tirer une au hasard évite que le son se répète.
+
+--- JOUEUR (partout dans la maison)  (01_Joueur/) ---
+
+pas_carrelage.mp3 = Pas du joueur sur le carrelage de la cuisine et de la salle de bain. À jouer à chaque pas, en alternant la hauteur pour éviter la répétition.  (Envato : Carrelage de bureau Footsteps Sound)
+pas_tapis.mp3 = Pas du joueur sur le tapis sous la table de la salle à manger et sur le tapis de bain.  (Envato : Marcher des pas sur un tapis)
+pas_pointe_des_pieds.mp3 = Marche sur la pointe des pieds (touche A). Volume très bas : c'est le son qui dit au joueur « Mamie ne m'entend pas ».  (Envato : Dessin animé Sneaky Tiptoe)
+saut.mp3 = Impulsion du saut (Espace).  (Envato : Saut mouvement dessin animé)
+atterrissage.mp3 = Retombée au sol après un saut, sur le parquet du salon et des chambres.  (Envato : Bruit sourd sur plancher en bois)
+se_relever.mp3 = Froissement de vêtements quand le joueur se relève après s'être accroupi (relâcher C). Pendant de ton son d'effort accroupi.  (Envato : Mouvement Bruissement Friction Laine)
+porte_d_entree_01.mp3 à _02.mp3 = La grande porte orange de l'entrée, dans le salon. Plus lourde que les portes intérieures. Deux prises : ouverture et fermeture.  (Envato : Ouverture et fermeture de la porte d'entrée avant)
+tiroir_qui_glisse.mp3 = Tiroirs en bois génériques : le jeu en compte une trentaine (cuisine, salon, salle de bain). Son de base pour tous les tiroirs.  (Envato : Tiroir en bois ouvert et fermé)
+attraper_un_objet.mp3 = Le joueur saisit un objet dans la scène (clic ou E).  (Envato : Ramassage d'objets)
+lacher_poser_un_objet.mp3 = Le joueur repose un objet sur une table ou un meuble.  (Envato : Tasse Put Down on Table Thud)
+objet_qui_tombe.mp3 = Un petit objet lâché qui tombe sur le parquet.  (Envato : Petit objet en plastique tombé sur un plancher en bois 3)
+pousser_tirer_un_meuble.mp3 = Raclement d'un meuble lourd poussé ou tiré sur le parquet (mécanique pousser/tirer du jeu).  (Envato : Commode lourde coulissante sur plancher de bois franc)
+action_longue_boucle.mp3 = À jouer en boucle pendant la jauge de 3 secondes (fouiller un tiroir, chercher, dévisser).  (Envato : Fouiller dans un tiroir suggère de chercher quelque chose)
+action_longue_fin.mp3 = Petit « pop clic » joué quand la jauge de 3 secondes est remplie (action réussie).  (Envato : Cartoon Pop and Click)
+regarder_par_une_ouverture.mp3 = Petit « hmm » curieux quand le joueur se penche pour regarder (peek) par une porte entrouverte.  (Envato : Voix : Curious, Hmm)
+interrupteur.mp3 = Interrupteur mural pour allumer ou éteindre la lumière d'une pièce.  (Envato : Cliquez sur l'interrupteur pour allumer la lumière)
+passage_dans_le_noir.mp3 = Respiration d'enfant, à faire monter doucement quand le joueur est dans une pièce sombre.  (Envato : L'enfant respire)
+
+--- INTERFACE  (02_Interface/) ---
+
+objet_ajoute_a_l_inventaire.mp3 = Petit son de jeu quand l'objet arrive dans l'inventaire, juste après l'avoir ramassé.  (Envato : Ramassage de l'Item)
+survol_d_un_bouton.mp3 = Survol d'un bouton du menu d'accueil (Jouer, Reprendre, Paramètres) : petit pop de magnet.  (Envato : Interface utilisateur Pop)
+clic_sur_un_bouton.mp3 = Clic sur un bouton du menu.  (Envato : Cliquez sur le bouton du menu de l'interface numérique Simple UI Pop)
+prompt_d_action_qui_apparait.mp3 = Très discret, quand le prompt « [E] Ouvrir » apparaît au-dessus d'un objet. Optionnel : à mixer très bas.  (Envato : L'interface utilisateur fait apparaître des clics sur des bulles)
+ouvrir_fermer_l_inventaire_01.mp3 à _02.mp3 = Ouverture (01) et fermeture (02) de l'inventaire (Tab ou I) : sac à dos.  (Envato : Sac à dos Open & Close 1)
+bon_code.mp3 = Code juste sur un cadenas ou une énigme.  (Envato : Cartoon Bonne réponse 01)
+mauvais_code.mp3 = Code faux.  (Envato : Cartoon Mauvaise réponse 01)
+morceau_de_vase_trouve.mp3 = Récompense quand le joueur trouve un morceau du vase : tintement délicat de porcelaine.  (Envato : Les tasses en porcelaine qui tintent créent un son délicat)
+recoller_un_morceau.mp3 = Pression du tube de colle quand on recolle un morceau du vase.  (Envato : Tube Squeeze)
+vase_repare.mp3 = Fanfare de victoire de fin de jeu : le vase est réparé.  (Envato : Fanfare de dessin animé de victoire)
+indice.mp3 = Carillon doux quand le joueur demande un indice.  (Envato : Carillon magique)
+pause.mp3 = Ouverture du menu pause (Échap).  (Envato : Menu de jeu pour enfants UI Whoosh 01)
+
+--- MAMIE ET L'ASPIRATEUR  (03_Mamie_Aspi/) ---
+
+vase_qui_se_casse_01.mp3 à _02.mp3 = Cinématique d'intro : le vase du salon se casse. 2 prises de céramique brisée : les superposer pour plus d'impact.  (Envato : Rupture de céramique)
+aspirateur_demarrage.mp3 = Mamie allume l'aspirateur.  (Envato : Aspirateur Start)
+aspirateur_boucle.mp3 = L'aspirateur qui tourne, en boucle. À spatialiser en 3D sur Mamie : plus fort quand elle s'approche, c'est l'alerte principale du joueur.  (Envato : Fonctionnement de l'aspirateur)
+aspirateur_arret.mp3 = Mamie éteint l'aspirateur. Le silence soudain = danger, elle peut entendre le joueur.  (Envato : OBJET MÉNAGE Aspirateur Spacieux Déménagement Désactiver 01)
+aspirateur_qui_aspire_un_objet.mp3 = Effet cartoon quand l'aspirateur avale un objet.  (Envato : Aspirateur Comic Suck Echoing Thunk 32)
+mamie_qui_fredonne.mp3 = Mamie qui fredonne au loin, pour savoir où elle est dans la maison sans la voir.  (Envato : Femme fredonnant)
+pas_de_mamie_en_chaussons.mp3 = Pas de Mamie en pantoufles, en boucle, spatialisés sur elle quand l'aspirateur est éteint.  (Envato : Marcher en pantoufles (Loop))
+
+--- MUSIQUES  (04_Musique/) ---
+
+musique_du_menu.mp3 = Musique de l'écran d'accueil (le frigo avec le menu).  (Envato : Joyeux dessin animé)
+ambiance_tension.mp3 = Musique quand Mamie est proche ou que le temps presse : marche sur la pointe des pieds façon cartoon.  (Envato : Bouge sur la pointe des pieds)
+ambiance_calme.mp3 = Musique d'exploration pendant la fouille de la maison : pizzicato curieux et léger.  (Envato : Pizzicato curieux)
+
+--- SALON  (05_Salon/) ---
+
+vase_prendre_poser.mp3 = Le vase en porcelaine du salon (sur le meuble télé) quand on le prend ou qu'on le repose. Tintement de céramique.  (Envato : Tasse Cerm Impt à poser sur la table)
+lampadaire_clic.mp3 = Clic métallique du lampadaire arc à côté du canapé du salon.  (Envato : Lampe Interrupteur Click Métallique)
+tele_qui_s_allume.mp3 = La télé du salon qu'on allume puis qu'on éteint : grésillement.  (Envato : Téléviseur allumé, bruit statique désactivé)
+livre_qu_on_sort_de_l_etagere.mp3 = Prendre un livre sur l'étagère du salon (au-dessus de la télé, à côté de l'horloge).  (Envato : Prendre un livre de l'étagère 1)
+pages_qu_on_tourne.mp3 = Feuilleter un livre pour y chercher un indice.  (Envato : Tourner les pages du livre)
+coussins_du_canape.mp3 = Fouiller les coussins du canapé du salon.  (Envato : Coussins en tissu moelleux d'intérieur bruissement pour chambre à coucher sur un canapé)
+
+--- CUISINE  (06_Cuisine/) ---
+
+tabouret_de_bar_tirer_01.mp3 à _05.mp3 = Les 6 tabourets du bar de la cuisine qu'on tire ou pousse. 5 variantes : en piocher une au hasard à chaque fois.  (Envato : Chaise en bois Dragging)
+ustensiles_qui_tintent.mp3 = Fouiller les tiroirs de la cuisine ou toucher la barre à ustensiles au-dessus des plaques : couverts qui s'entrechoquent.  (Envato : Fouiller dans les tiroirs de cuisine)
+couvercle_de_casserole.mp3 = Soulever le couvercle de la casserole rouge posée sur les plaques de la cuisine.  (Envato : OBJECT KITCHEN Couvercle ouvert 01)
+porte_du_four_01.mp3 à _03.mp3 = Ouvrir et fermer le four de la cuisine. 3 prises.  (Envato : Ouverture et fermeture de la porte du four)
+poubelle_01.mp3 à _02.mp3 = Poubelle à pédale de la cuisine : ouverture (01) et fermeture (02).  (Envato : Poubelle à pédale pour ouverture et fermeture)
+robinet_de_l_evier.mp3 = Robinet de l'évier de la cuisine, ouverture et fermeture.  (Envato : Robinet de cuisine Eau marche/arrêt 01)
+
+--- SALLE DE BAIN  (07_Salle_de_bain/) ---
+
+robinet_du_lavabo.mp3 = Robinet du lavabo de la salle de bain : l'eau coule puis s'arrête.  (Envato : L'eau s'écoule d'un robinet de cuisine dans un évier avant de s'arrêter)
+baignoire_qui_coule.mp3 = Robinet de la baignoire de la salle de bain : remplissage puis arrêt.  (Envato : Le remplissage de la baignoire se fait par l'utilisation du robinet puis s'arrête)
+goutte_d_eau.mp3 = Goutte qui tombe du robinet de la salle de bain : ambiance discrète en boucle.  (Envato : Goutte d'eau Gouttes simples Constant 50)
+meuble_sous_le_lavabo.mp3 = Portes du meuble sous le lavabo de la salle de bain.  (Envato : Porte de l'armoire située sous l'évier Ouvrir Fermer 1)
+flacons_qui_s_entrechoquent.mp3 = Les flacons sur l'étagère au-dessus du lavabo quand on les touche ou les déplace.  (Envato : Bouteilles domestiques Bottles Down Table Sort Clink)
+canard_en_plastique_qui_couine.mp3 = Le canard en plastique dans la baignoire quand on le prend.  (Envato : Canard de bain couineur)
+
+--- CHAMBRE D'ENFANT  (08_Chambre_enfant/) ---
+
+tiroirs_de_la_commode.mp3 = Les grands tiroirs de la commode en bois de la chambre d'enfant, à côté des petits robots.  (Envato : Grand tiroir en bois)
+peluche_qui_couine.mp3 = Jouet ou peluche qui couine dans la chambre d'enfant (objet à ajouter dans la pièce).  (Envato : Rubber Squeak)
+robots_jouets.mp3 = Les petits robots sur la commode de la chambre d'enfant : bip quand on les prend.  (Envato : Signal de robot jouet)
+jouets_qui_tombent.mp3 = Jouets en plastique qui tombent quand on fouille sous le lit orange ou dans un coffre.  (Envato : Jouets en plastique tombant sur le sol)
+boite_a_musique.mp3 = Boîte à musique de la chambre d'enfant (objet à ajouter, bonne cachette pour un indice).  (Envato : Boîte à musique jouant)
+tirelire.mp3 = Secouer la tirelire de la chambre d'enfant : un code ou une clé pourrait être caché dedans.  (Envato : Tirelire plusieurs pièces Shake)
+
+--- CHAMBRE DES PARENTS  (09_Chambre_parents/) ---
+
+tiroir_de_table_de_nuit.mp3 = Petit tiroir de table de nuit dans la chambre des parents.  (Envato : Tiroir de bureau en bois à ouverture et fermeture)
+cintres_01.mp3 à _09.mp3 = Fouiller dans l'armoire de la chambre des parents : vêtements et cintres. 9 variantes courtes à alterner.  (Envato : Recherche dans les vêtements de placard)
+boite_a_bijoux.mp3 = Boîte à bijoux de la chambre des parents avec sa petite mélodie (objet à ajouter).  (Envato : Boîte à musique 1)
+armoire_coulissante_01.mp3 à _06.mp3 = Les portes coulissantes de la grande armoire de la chambre des parents (roulement sur rail). 6 prises : ouvertures et fermetures.  (Envato : Porte coulissante d'armoire)
+reveil_01.mp3 à _02.mp3 = Vieux réveil de la table de nuit des parents qui sonne. 2 prises.  (Envato : Réveil ancien qui sonne)
+
+--- CAVE  (10_Cave/) ---
+
+chaudiere.mp3 = Ronronnement de la chaudière, ambiance en boucle de la cave (la cave n'est pas encore construite dans le jeu).  (Envato : Old Gas Heating Boiler Hum)
+escalier_qui_craque.mp3 = Escalier en bois qui descend à la cave.  (Envato : Des pas lents qui craquent sur les escaliers en bois)
+souris.mp3 = Petite souris qui trotte dans la cave.  (Envato : Petite souris se précipitant sur les pas)
+
+--- EXTÉRIEUR  (11_Exterieur/) ---
+
+oiseaux_et_vent.mp3 = Ambiance extérieure (jardin, arbres visibles par les fenêtres). En boucle très bas, plus fort près d'une fenêtre ouverte.  (Envato : Loop Ambience Garden Birds Chirps Bugs Bright Wind 01)
+
+--- À ENREGISTRER SOI-MÊME ---
+
+qui_est_la = Mamie qui demande « Qui est là ? » quand elle entend le joueur. Envato n'a pas de voix en français : à enregistrer avec une vraie voix de mamie.
+
+--- DÉJÀ PRÉVUS AVANT (pas dans ce dossier) ---
+
+Portes intérieures, grincement des placards, pas sur parquet et course, effort pour s'accroupir, grincement du canapé et du lit, frigo, horloge, chiens, voiture, cave (carton, lumière, goutte).

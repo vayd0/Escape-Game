@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { game } from "@/lib/game";
+import { voice } from "@/lib/voice";
 import { binds } from "@/lib/keys";
 
 type Kind = "grass" | "sand" | "gas" | "candy" | "crystal";
@@ -335,6 +336,7 @@ export default function Space() {
       game.hint = game.hintHold = false;
       game.hold = 0;
       game.shards++;
+      voice.play("VO-105", "high");
       game.spaceDone = true;
       r.src.visible = false;
       r.src.userData.pk = true;

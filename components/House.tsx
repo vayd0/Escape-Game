@@ -714,7 +714,7 @@ export default function House() {
         const d = camera.position.distanceTo(wp);
         if (d < best && ray.ray.distanceSqToPoint(wp) < r * r) { best = d; shardHit = sh; }
       }
-      if (shardHit && hit && hit.distance < best && !game.peek) shardHit = null;
+      if (shardHit && hit && hit.distance < best && !game.peek && !(drw && drw.target)) shardHit = null;
     }
     if (!game.cine) {
       let best = shardHit ? camera.position.distanceTo(shardHit.userData.wp) : REACH;
@@ -722,7 +722,7 @@ export default function House() {
         if (!k.g.visible || game.keys.includes(k.id)) continue;
         const wp = k.g.getWorldPosition(tmpV);
         const d = camera.position.distanceTo(wp);
-        if (d < best && ray.ray.distanceSqToPoint(wp) < (k.g.userData.pickR ?? 0.06) ** 2 && !(hit && hit.distance < d - (hit.object.userData.drawer ? 0.12 : 0))) { best = d; shardHit = k.g; }
+        if (d < best && ray.ray.distanceSqToPoint(wp) < (k.g.userData.pickR ?? 0.06) ** 2 && !(hit && !(drw && drw.target) && hit.distance < d - (hit.object.userData.drawer ? 0.12 : 0))) { best = d; shardHit = k.g; }
       }
     }
     const aimAt = (p: THREE.Vector3, r: number, max: number) => { const d = camera.position.distanceTo(p); return d < max && ray.ray.distanceSqToPoint(p) < r * r && !(hit && hit.distance < d - 0.3); };
@@ -741,7 +741,7 @@ export default function House() {
     const SQ = SEATS[seatI];
     if (sofaHit) { if (SQ.wc) sofaMid.set(SQ.x, 0.62, SQ.z); else sofaMid.set(SQ.x + SQ.sit - 0.05, 0.62, THREE.MathUtils.clamp(tmpV.z, SQ.z - SQ.L + 0.3, SQ.z + SQ.L - 0.3)); }
     const onAstro = !game.mini && !vr.held && !shardHit && !onLego && aimAt(ASTRO, 0.2, 1.8);
-    const looked = onLego || onKennel || onFish || onAstro ? null : st.held || onStool ? st : door ?? drw;
+    const looked = onLego || onKennel || onFish || onAstro || shardHit ? null : st.held || onStool ? st : door ?? drw;
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.pending === undefined && active.current !== door && waiting.current?.d !== door);
     if (st.held || onStool) game.hint = game.locked;
@@ -752,7 +752,7 @@ export default function House() {
     if ((sofaHit && free) || (peekHit && free) || game.sit || game.peek) game.hint = game.locked;
     game.hintText = onAstro ? "Jouer" : onLego ? "Construire" : onKennel ? "Donner l'os" : onVac ? "Prendre" : vacDrop && !sofaHit && !peekHit ? "Poser" : shardHit ? (onFish ? "Pêcher" : "Ramasser") : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
     game.hintLocked = (onFish && !game.keys.includes("rod")) || (!onLego && !onKennel && !onAstro && !!door && !drw && !!door.lock && !game.keys.includes(door.lock));
-    game.hintOff = !onLego && !onKennel && !onAstro && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked;
+    game.hintOff = !onLego && !onKennel && !onAstro && !shardHit && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked;
     if (game.hint && !looked && (sofaHit || game.sit || peekHit || game.peek)) {
       if (game.sit || game.peek) game.hintPos.set(0, -0.7, 0); else if (peekHit) game.hintPos.copy(tmpV).setY(Math.max(tmpV.y, 0.3)).project(camera); else game.hintPos.copy(sofaMid).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
@@ -888,6 +888,7 @@ export default function House() {
         game.hand = -1;
         game.mini = "space";
       } else if (onLego && free) {
+        game.hand = -1;
         const lr = legoRef.current;
         camera.getWorldDirection(dropV).setY(0).normalize();
         lr.yaw = Math.PI / 2 + 0.4;
@@ -936,6 +937,7 @@ export default function House() {
           game.peekEnd = performance.now();
         }
       } else if (peekHit && free && !shardHit) {
+        game.hand = -1;
         const dx = feet.x - SQ.x, dz = feet.z - SQ.z;
         const sideX = Math.abs(dx) - SQ.D > Math.abs(dz) - SQ.L;
         const nx = sideX ? Math.sign(dx) || 1 : 0, nz = sideX ? 0 : Math.sign(dz) || 1;
@@ -956,6 +958,7 @@ export default function House() {
           game.standTo.copy(game.sitPos).addScaledVector(game.sitDir, 0.67).setY(0.06);
         }
       } else if (sofaHit && free && !shardHit) {
+        game.hand = -1;
         game.sit = true;
         game.sitStart = performance.now();
         game.sitFrom.copy(game.feet);
@@ -1045,6 +1048,7 @@ export default function House() {
         }
         gl.shadowMap.needsUpdate = true;
       } else if (onVase && free) {
+        game.hand = -1;
         const m = c.vase.mesh;
         const dx = camera.position.x - m.position.x, dz = camera.position.z - m.position.z, dl = Math.hypot(dx, dz) || 1;
         vs.dir.set(dx / dl, 0, dz / dl);
@@ -1056,6 +1060,7 @@ export default function House() {
         vs.t = 0;
         game.poke = performance.now();
       } else if (onStool && free && !st.pending) {
+        game.hand = -1;
         const sp = c.stool.position, r = c.stool.rotation.y;
         const side = Math.round(wrap(Math.atan2(feet.x - sp.x, feet.z - sp.z) - r) / (Math.PI / 2)) * (Math.PI / 2);
         st.ang = -side;
@@ -1064,6 +1069,7 @@ export default function House() {
         game.approach = true;
         st.pending = now;
       } else if (drw && free && !game.hintOff) {
+        game.hand = -1;
         drw.knob.getWorldPosition(tmpV);
         const far = flat(tmpV) - ARM;
         if (far > 0) {
@@ -1090,6 +1096,7 @@ export default function House() {
             unlock.current = { d, k, t0: now, sd };
           }
         } else if (d.target === d.closed) {
+          game.hand = -1;
           const h = d.group.position;
           d.pending = d.open;
           d.openAt = Infinity;
@@ -1105,6 +1112,7 @@ export default function House() {
           game.approach = true;
           waiting.current = { d, since: now };
         } else {
+          game.hand = -1;
           d.target = d.closed;
         }
       }

@@ -405,6 +405,7 @@ export default function House() {
         d.group.rotation.y = d.open;
       });
     game.astro = c.astro.clone();
+    game.vaseShards = c.vase.shards;
     c.helm.traverse((o) => skip.add(o));
     const merged = mergeStatic(added, skip);
     const dyn = new Set<THREE.Object3D>([...skip].filter((o) => !o.userData.drawer));
@@ -886,7 +887,6 @@ export default function House() {
       } else if (onAstro && free) {
         game.hand = -1;
         game.mini = "space";
-        document.exitPointerLock();
       } else if (onLego && free) {
         const lr = legoRef.current;
         camera.getWorldDirection(dropV).setY(0).normalize();

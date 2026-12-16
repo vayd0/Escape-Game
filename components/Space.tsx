@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { game } from "@/lib/game";
+import { binds } from "@/lib/keys";
 
 type Kind = "grass" | "sand" | "gas" | "candy" | "crystal";
 const O = new THREE.Vector3(0, -60, 0);
@@ -112,12 +113,13 @@ function buildPlanet(p: (typeof PLANETS)[number], i: number, cam: { value: THREE
 export default function Space() {
   const { scene, camera, gl } = useThree();
   const s = useRef({
-    st: 0, t: 0, k: 0, last: 0, ground: false, jump: false, ph: 0, sp: 0, land: 1, imp: 0, stretch: 0,
+    st: 0, t: 0, rb: -1, hold: 0, got: -1, dyaw: 0, pitch: 0.5, k: 0, last: 0, ground: false, jump: false, ph: 0, sp: 0, land: 1, imp: 0, stretch: 0,
     keys: new Set<string>(),
     fig: null as THREE.Group | null, body: null as THREE.Object3D | null,
     legs: [] as THREE.Object3D[], arms: [] as THREE.Object3D[],
     goal: new THREE.Vector3(), cam: { value: new THREE.Vector3() },
-    p: new THREE.Vector3(), v: new THREE.Vector3(), f: new THREE.Vector3(1, 0, 0), n: new THREE.Vector3(0, 1, 0),
+    p: new THREE.Vector3(), v: new THREE.Vector3(), f: new THREE.Vector3(1, 0, 0), face: new THREE.Vector3(1, 0, 0), dir: new THREE.Vector3(),
+    giant: null as THREE.Mesh | null, src: null as THREE.Object3D | null, n: new THREE.Vector3(0, 1, 0),
     cp: new THREE.Vector3(), cu: new THREE.Vector3(0, 1, 0),
     q0: new THREE.Quaternion(), p0: new THREE.Vector3(),
     m: new THREE.Matrix4(), a: new THREE.Vector3(), b: new THREE.Vector3(),
@@ -160,22 +162,15 @@ export default function Space() {
     ast.position.copy(O);
     ast.name = "asteroids";
     g.add(ast);
-    const sh = new THREE.Shape();
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + Math.PI / 2, rr = i % 2 ? 0.11 : 0.26;
-      if (i) sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
-    }
-    const star = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02 }).center(), new THREE.MeshStandardMaterial({ color: 0xffd23c, emissive: 0xffb000, emissiveIntensity: 0.7, roughness: 0.3 }));
-    r.goal.copy(GOAL.c).add(new THREE.Vector3(0, GOAL.r + 0.45, 0));
-    star.position.copy(r.goal);
-    star.name = "spaceStar";
-    g.add(star);
+    r.goal.copy(GOAL.c).add(new THREE.Vector3(0, GOAL.r + 0.55, 0));
     g.traverse((o) => { o.frustumCulled = false; });
     g.name = "spaceWorld";
     scene.add(g);
     gl.compile(g, camera, scene);
     g.visible = false;
-    const kd = (e: KeyboardEvent) => { if (e.code === "Escape" && r.st === 2) game.mini = ""; if (r.st) { r.keys.add(e.code); if (e.code === "Space" && !e.repeat) r.jump = true; } };
+    const kd = (e: KeyboardEvent) => { if (r.st) { r.keys.add(e.code); if (e.code === "Space" && !e.repeat) r.jump = true; } };
+    const mm = (e: MouseEvent) => { if (r.st !== 2 || !document.pointerLockElement) return; r.dyaw -= e.movementX * 0.0035; r.pitch = THREE.MathUtils.clamp(r.pitch + e.movementY * 0.003, 0.05, 1.25); };
+    window.addEventListener("mousemove", mm);
     const ku = (e: KeyboardEvent) => r.keys.delete(e.code);
     window.addEventListener("keydown", kd);
     window.addEventListener("keyup", ku);
@@ -183,6 +178,7 @@ export default function Space() {
       scene.remove(g);
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
+      window.removeEventListener("mousemove", mm);
     };
   }, [scene, camera, gl]);
 
@@ -198,9 +194,20 @@ export default function Space() {
     game.space = r.st > 0 && r.st < 4;
     const world = scene.getObjectByName("spaceWorld");
     if (world?.visible) {
-      const star = scene.getObjectByName("spaceStar")!;
-      star.rotation.y += dt * 1.5;
-      star.position.copy(r.goal).addScaledVector(UP, Math.sin(now * 2) * 0.06);
+      const gm = r.giant;
+      if (gm && gm.visible) {
+        if (r.got < 0) {
+          gm.rotation.y += dt * (0.8 + r.hold * 9);
+          gm.position.copy(r.goal).addScaledVector(UP, Math.sin(now * 2) * 0.06 + r.hold * 0.35);
+          gm.scale.setScalar(4 * (1 + r.hold * 0.25 + Math.sin(now * 30) * 0.03 * r.hold));
+        } else {
+          const e = Math.min(1, r.got / 0.6);
+          gm.position.lerp(camera.position, e * 0.25);
+          gm.scale.setScalar(4 * (1 - e) + 0.01);
+          gm.rotation.y += dt * 12;
+          if (e >= 1) gm.visible = false;
+        }
+      }
       const moon = scene.getObjectByName("moon");
       if (moon) moon.position.set(Math.cos(now * 0.4) * 2.6, Math.sin(now * 0.4) * 0.5, Math.sin(now * 0.4) * 2.6);
       scene.getObjectByName("asteroids")!.children.forEach((a, i) => { a.rotation.x += dt * (0.2 + (i % 5) * 0.08); a.rotation.y += dt * 0.15; });
@@ -218,8 +225,11 @@ export default function Space() {
     }
     if (r.st === 2) {
       game.blink = r.t < DARK ? 1 : Math.max(0, 1 - (r.t - DARK) / SHUT);
+      if (r.rb >= 0) game.blink = Math.max(game.blink, Math.min(1, r.rb / SHUT, (SHUT * 2 + 0.25 - r.rb) / SHUT));
       play(dt, now, r.t > DARK);
-      if (game.mini !== "space") { r.st = 3; r.t = 0; }
+      shard(dt);
+      if (r.t > DARK && !game.locked) game.mini = "";
+      if (game.mini !== "space") { r.st = 3; r.t = 0; game.hint = game.hintHold = false; game.hold = 0; }
     } else if (r.st === 3) {
       game.blink = Math.min(1, r.t / SHUT);
       follow(dt);
@@ -249,8 +259,56 @@ export default function Space() {
     Object.assign(r, { fig, body, legs, arms });
   }
 
+  function shard(dt: number) {
+    const r = s.current;
+    if (!r.src && r.got < 0) {
+      const src = game.vaseShards.find((o) => o.userData.mobile && !o.userData.pk) as THREE.Mesh | undefined;
+      if (src) {
+        r.src = src;
+        if (!r.giant) {
+          r.giant = new THREE.Mesh(src.geometry, src.material);
+          r.giant.frustumCulled = false;
+          scene.getObjectByName("spaceWorld")!.add(r.giant);
+        }
+        r.giant.visible = true;
+        r.giant.position.copy(r.goal);
+        r.giant.scale.setScalar(4);
+      }
+    }
+    if (!r.giant || !r.src) { game.hint = false; return; }
+    if (r.got >= 0) {
+      r.got += dt;
+      if (r.got > 1.4) game.mini = "";
+      return;
+    }
+    const near = r.ground && r.p.distanceTo(r.goal) < 1.1;
+    const held = near && r.keys.has(binds.interact);
+    r.hold = held ? r.hold + dt / 1.1 : Math.max(0, r.hold - dt * 2);
+    if (near) {
+      game.hint = true;
+      game.hintText = "Maintenir pour ramasser";
+      game.hintOff = game.hintLocked = false;
+      game.hintPos.set(0, -0.7, 0);
+      game.hintTilt[0] = game.hintTilt[1] = 0;
+    } else game.hint = false;
+    game.hintHold = near;
+    game.hold = r.hold;
+    if (r.hold >= 1) {
+      r.got = 0;
+      game.hint = game.hintHold = false;
+      game.hold = 0;
+      game.shards++;
+      r.src.visible = false;
+      r.src.userData.pk = true;
+    }
+  }
+
   function enter() {
     const r = s.current;
+    r.src = null;
+    r.hold = 0;
+    r.got = -1;
+    if (r.giant) r.giant.visible = false;
     r.q0.copy(camera.quaternion);
     r.p0.copy(camera.position);
     rig();
@@ -258,8 +316,6 @@ export default function Space() {
     scene.getObjectByName("spaceWorld")!.visible = true;
     r.k = r.last = 0;
     spawn();
-    r.cp.copy(r.p).addScaledVector(r.f, -1.7).addScaledVector(r.n, 0.9);
-    r.cu.copy(r.n);
     r.st = 2;
     r.t = 0;
     play(0.016, 0, false);
@@ -271,7 +327,11 @@ export default function Space() {
     r.p.copy(pl.c).addScaledVector(r.n, pl.r);
     r.v.set(0, 0, 0);
     r.f.set(1, 0, 0);
+    r.face.set(1, 0, 0);
+    r.pitch = 0.5;
     r.ground = true;
+    camAt(r.cp);
+    r.cu.copy(r.n);
   }
 
   function leave() {
@@ -281,7 +341,7 @@ export default function Space() {
     camera.position.copy(r.p0);
     camera.quaternion.copy(r.q0);
     r.keys.clear();
-    game.lock();
+    if (!game.locked) game.lock();
     r.st = 4;
     r.t = 0;
   }
@@ -295,20 +355,32 @@ export default function Space() {
 
   function play(dt: number, now: number, live: boolean) {
     const r = s.current, has = (l: string[]) => live && l.some((c) => r.keys.has(c));
-    const mv = (has(FWD) ? 1 : 0) - (has(BACK) ? 0.6 : 0), tn = (has(LEFT) ? 1 : 0) - (has(RIGHT) ? 1 : 0);
+    const fw = (has(FWD) ? 1 : 0) - (has(BACK) ? 1 : 0), sd = (has(RIGHT) ? 1 : 0) - (has(LEFT) ? 1 : 0);
     nearest();
     let pl = PLANETS[r.k];
     r.n.copy(r.p).sub(pl.c).normalize();
-    r.f.addScaledVector(r.n, -r.f.dot(r.n));
-    if (r.f.lengthSq() < 1e-4) r.f.set(1, 0, 0).addScaledVector(r.n, -r.n.x);
-    r.f.normalize().applyAxisAngle(r.n, tn * 2.4 * dt);
+    for (const t of [r.f, r.face]) {
+      t.addScaledVector(r.n, -t.dot(r.n));
+      if (t.lengthSq() < 1e-4) t.set(1, 0, 0).addScaledVector(r.n, -r.n.x);
+      t.normalize();
+    }
+    r.f.applyAxisAngle(r.n, r.dyaw);
+    r.dyaw = 0;
+    r.dir.crossVectors(r.f, r.n).multiplyScalar(sd).addScaledVector(r.f, fw);
+    const mv = r.dir.lengthSq() > 0 ? 1 : 0;
+    if (mv) {
+      r.dir.normalize();
+      r.face.lerp(r.dir, 1 - Math.exp(-dt * 12));
+      if (r.face.lengthSq() < 1e-4) r.face.copy(r.dir);
+      r.face.normalize();
+    }
     if (!live) r.jump = false;
     if (r.ground) {
-      r.v.copy(r.f).multiplyScalar(mv * SPEED);
-      if (r.jump) { r.v.multiplyScalar(0.3).addScaledVector(r.n, JUMP); r.ground = false; r.stretch = 1; }
+      r.v.copy(r.dir).multiplyScalar(mv * SPEED);
+      if (r.jump) { r.v.multiplyScalar(0.8).addScaledVector(r.n, JUMP); r.ground = false; r.stretch = 1; }
     } else {
       let vr = r.v.dot(r.n);
-      r.v.addScaledVector(r.n, -vr).multiplyScalar(Math.exp(-dt * 2.5)).addScaledVector(r.f, mv * 2.2 * dt).clampLength(0, 1.6);
+      r.v.addScaledVector(r.n, -vr).multiplyScalar(Math.exp(-dt * (mv ? 0.2 : 1.5))).addScaledVector(r.dir, mv * 3 * dt).clampLength(0, 2.6);
       vr = Math.max(-1.8, vr - (vr > 0 ? G : G * 0.35) * dt);
       r.v.addScaledVector(r.n, vr);
     }
@@ -327,10 +399,14 @@ export default function Space() {
       r.ground = true;
       r.last = r.k;
     } else if (gap > 0.05) r.ground = false;
-    if (gap > 5) spawn();
+    if (gap > 3.5 && r.rb < 0) r.rb = 0;
+    if (r.rb >= 0) {
+      r.rb += dt;
+      if (r.rb >= SHUT && r.rb - dt < SHUT) spawn();
+      if (r.rb > SHUT * 2 + 0.25) r.rb = -1;
+    }
     animate(dt, now, mv);
     follow(dt);
-    if (live && r.p.distanceTo(r.goal) < 0.6) game.mini = "";
   }
 
   function animate(dt: number, now: number, mv: number) {
@@ -363,16 +439,20 @@ export default function Space() {
     r.body.scale.set(5 * (1 + sq * 0.6), 5 * (1 - sq), 5 * (1 + sq * 0.6));
     r.body.rotation.x += ((r.ground ? 0.14 * r.sp * Math.sign(mv) + flex * 0.25 : -0.12 + Math.sin(now * 3) * 0.05) - r.body.rotation.x) * k;
     r.body.rotation.z = r.ground ? Math.sin(r.ph) * 0.06 * r.sp : 0;
-    r.a.crossVectors(r.n, r.f);
-    r.m.makeBasis(r.a, r.n, r.f);
+    r.a.crossVectors(r.n, r.face);
+    r.m.makeBasis(r.a, r.n, r.face);
     r.fig.quaternion.setFromRotationMatrix(r.m);
     r.fig.position.copy(r.p);
   }
 
+  function camAt(out: THREE.Vector3) {
+    const r = s.current;
+    return out.copy(r.p).addScaledVector(r.f, -1.9 * Math.cos(r.pitch)).addScaledVector(r.n, 1.9 * Math.sin(r.pitch) + 0.15);
+  }
+
   function follow(dt: number) {
     const r = s.current, k = 1 - Math.exp(-dt * 6);
-    r.b.copy(r.p).addScaledVector(r.f, -1.7).addScaledVector(r.n, 0.9);
-    r.cp.lerp(r.b, k);
+    r.cp.lerp(camAt(r.b), 1 - Math.exp(-dt * 14));
     r.cu.lerp(r.n, k).normalize();
     camera.position.copy(r.cp);
     r.b.copy(r.p).addScaledVector(r.n, 0.35);

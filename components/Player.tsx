@@ -55,12 +55,12 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     const kd = (e: KeyboardEvent) => {
       s.pressed.add(e.code);
       if (e.code === binds.interact) game.interactDown = true;
-      if (/^Digit[123]$/.test(e.code) && game.locked && !e.repeat) { const i = +e.code[5] - 1; game.hand = game.hand === i || i >= game.keys.length ? -1 : i; }
-      if (e.code === binds.interact && game.locked && !e.repeat) {
+      if (/^Digit[123]$/.test(e.code) && game.locked && !game.mini && !e.repeat) { const i = +e.code[5] - 1; game.hand = game.hand === i || i >= game.keys.length ? -1 : i; }
+      if (e.code === binds.interact && game.locked && !game.mini && !e.repeat) {
         game.interact = true;
       }
       if (e.code === binds.run || e.code === "ShiftRight") s.run = true;
-      if (e.code === binds.jump && game.locked && !e.repeat && s.vy === 0 && performance.now() > game.busy) s.vy = 1.3;
+      if (e.code === binds.jump && game.locked && !game.mini && !e.repeat && s.vy === 0 && performance.now() > game.busy) s.vy = 1.3;
     };
     const ku = (e: KeyboardEvent) => {
       s.pressed.delete(e.code);
@@ -68,7 +68,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       if (e.code === binds.run || e.code === "ShiftRight") s.run = false;
     };
     const md = (e: MouseEvent) => {
-      if (e.button !== 0 || !game.locked) return;
+      if (e.button !== 0 || !game.locked || game.mini) return;
       game.grab = true;
       game.click = true;
       game.interact = true;
@@ -274,7 +274,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       game.crouch = s.ray.intersectObjects(s.near, false).length > 0;
     } else game.crouch = want;
     game.tip = !game.crouch && s.pressed.has(binds.tip);
-    const speed = game.locked && !game.cine && len > 0 && !busy ? (game.crouch ? CHILD.walk * 0.5 : game.tip ? CHILD.walk * 0.6 : s.run ? CHILD.run : CHILD.walk) : 0;
+    const speed = game.locked && !game.mini && !game.cine && len > 0 && !busy ? (game.crouch ? CHILD.walk * 0.5 : game.tip ? CHILD.walk * 0.6 : s.run ? CHILD.run : CHILD.walk) : 0;
     if (len > 0) { wx /= len; wz /= len; }
     let spd = speed;
     const ph = (performance.now() - game.busyStart) / game.busyDur;

@@ -133,7 +133,7 @@ function Shards() {
   useEffect(() => {
     let id = 0;
     const tick = () => {
-      el.current!.textContent = `${game.shards}/15`;
+      if (el.current!.textContent !== `${game.shards}/15`) { if (el.current!.textContent) el.current!.animate([{ transform: "scale(1.6)" }, { transform: "scale(1)" }], { duration: 450, easing: "ease-out" }); el.current!.textContent = `${game.shards}/15`; }
       fade.current!.style.opacity = `${game.fade}`;
       el.current!.style.opacity = game.started && !game.cine && game.menu < 0.5 ? "1" : "0";
       id = requestAnimationFrame(tick);

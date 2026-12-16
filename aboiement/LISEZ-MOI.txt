@@ -1,0 +1,50 @@
+ABOIEMENTS – Mamie dans l'aspi (version compressée)
+
+Format : MP3 mono 44,1 kHz 64 kb/s (léger, suffisant pour des bruitages courts).
+Chaque son est coupé au plus près, avec un fondu court au début et à la fin. Volume identique pour tous (crête à -1 dB) : à régler dans le jeu.
+
+== aboiement (25) : Un seul aboiement : réaction ponctuelle. Jouer au hasard pour varier.
+  aboiement_01  <- Bark, 10.47s à 10.88s (0.41s)
+  aboiement_02  <- Bark, 11.48s à 11.96s (0.48s)
+  aboiement_03  <- Bark, 13.05s à 13.61s (0.56s)
+  aboiement_04  <- Bark, 13.62s à 13.88s (0.26s)
+  aboiement_05  <- Bark, 13.88s à 14.20s (0.32s)
+  aboiement_06  <- Bark, 14.35s à 14.65s (0.30s)
+  aboiement_07  <- Bark, 14.93s à 15.19s (0.26s)
+  aboiement_08  <- Bark, 15.29s à 15.54s (0.25s)
+  aboiement_09  <- Bark, 15.89s à 16.23s (0.33s)
+  aboiement_10  <- Bark, 16.77s à 16.98s (0.22s)
+  aboiement_11  <- Bark, 17.05s à 17.27s (0.23s)
+  aboiement_12  <- Bark, 17.36s à 17.59s (0.23s)
+  aboiement_18  <- Nouvel enregistrement 75, 3.33s à 3.78s (0.45s)
+  aboiement_19  <- Nouvel enregistrement 75, 3.85s à 4.32s (0.48s)
+  aboiement_25  <- Nouvel enregistrement 75, 20.70s à 20.89s (0.18s)
+  aboiement_27  <- Nouvel enregistrement 78, 1.05s à 1.14s (0.08s)
+  aboiement_28  <- Nouvel enregistrement 78, 1.27s à 1.42s (0.15s)
+  aboiement_29  <- Nouvel enregistrement 78, 1.42s à 1.60s (0.19s)
+  aboiement_31  <- Nouvel enregistrement 78, 2.02s à 2.19s (0.17s)
+  aboiement_32  <- Nouvel enregistrement 79, 1.12s à 1.32s (0.20s)
+  aboiement_33  <- Nouvel enregistrement 79, 1.35s à 1.56s (0.21s)
+  aboiement_34  <- Nouvel enregistrement 79, 1.57s à 1.80s (0.23s)
+  aboiement_35  <- Nouvel enregistrement 79, 1.93s à 2.15s (0.22s)
+  aboiement_36  <- Nouvel enregistrement 79, 2.18s à 2.43s (0.25s)
+  aboiement_37  <- Nouvel enregistrement 79, 2.55s à 2.83s (0.28s)
+
+== aboiement_double (1) : Deux aboiements rapprochés.
+  aboiement_double_01  <- Bark, 18.37s à 18.86s (0.49s)
+
+== aboiement_serie (3) : Plusieurs aboiements d'affilée : chien excité, en alerte.
+  aboiement_serie_01  <- Bark, 13.03s à 14.20s (1.17s)
+  aboiement_serie_02  <- Bark, 14.90s à 16.25s (1.35s)
+  aboiement_serie_03  <- Bark, 16.74s à 17.60s (0.86s)
+
+== gemissement (2) : Gémissements / couinements.
+  gemissement_02  <- Nouvel enregistrement 78, 0.60s à 1.04s (0.44s)
+  gemissement_merci  <- Nouvel enregistrement 77, 0.61s à 1.74s (1.12s)
+      >>> À JOUER QUAND ON DONNE L'OS AU CHIEN : il dit « merci ».
+
+== souffle_a_verifier (4) : Sons soufflés (halètement ou reniflement ?), à vérifier à l'écoute.
+  souffle_a_verifier_01  <- Bark, 0.69s à 1.44s (0.75s)
+  souffle_a_verifier_02  <- Bark, 1.75s à 2.54s (0.79s)
+  souffle_a_verifier_03  <- Bark, 3.56s à 4.67s (1.12s)
+  souffle_a_verifier_04  <- Bark, 7.18s à 7.57s (0.38s)

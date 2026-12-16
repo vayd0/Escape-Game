@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Écran de chargement – Mamie dans l'aspi</title>
+<style>
+  html,body{margin:0;height:100%;background:#fff;font-family:system-ui,sans-serif}
+  #loading-screen{position:fixed;inset:0;background:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;transition:opacity .4s}
+  #loading-screen.hidden{opacity:0;pointer-events:none}
+  #loading-screen object{width:min(100vw,177.78vh);height:auto;aspect-ratio:16/9}
+  .demo{position:fixed;bottom:12px;left:12px;z-index:10000;display:flex;gap:8px;align-items:center;font-size:14px}
+</style>
+</head>
+<body>
+<div id="loading-screen">
+  <object id="loading-svg" type="image/svg+xml" data="ecran-chargement-anime.svg" aria-label="Chargement"></object>
+</div>
+
+<!-- Contrôles de démo uniquement -->
+<div class="demo">
+  <button onclick="loop()">Animation en boucle</button>
+  <label>Progression réelle <input type="range" min="0" max="100" value="0" oninput="setLoadingProgress(this.value/100)"></label>
+  <button onclick="hideLoadingScreen()">Masquer</button>
+</div>
+
+<script>
+  // L'animation dure 8 s : le mot s'écrit entre 0 et 2 s,
+  // l'aspirateur va du début (2,0 s) à la fin (7,4 s) de la ligne de poussière.
+  const T_START = 2.0, T_END = 7.4;
+  function svgRoot(){ const o=document.getElementById('loading-svg'); return o.contentDocument && o.contentDocument.documentElement; }
+
+  // Lie l'aspirateur à la vraie progression du chargement (p entre 0 et 1).
+  function setLoadingProgress(p){
+    const s=svgRoot(); if(!s) return;
+    s.pauseAnimations();
+    s.setCurrentTime(T_START + Math.max(0,Math.min(1,p))*(T_END-T_START));
+  }
+  // Repasse en boucle automatique (si on n'a pas de progression réelle).
+  function loop(){ const s=svgRoot(); if(!s) return; s.setCurrentTime(0); s.unpauseAnimations(); }
+  function hideLoadingScreen(){ document.getElementById('loading-screen').classList.add('hidden'); }
+  function showLoadingScreen(){ document.getElementById('loading-screen').classList.remove('hidden'); }
+</script>
+</body>
+</html>

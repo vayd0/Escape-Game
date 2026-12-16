@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, type ComponentRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { PointerLockControls } from "@react-three/drei";
 import * as THREE from "three";
 import { CHILD, game } from "@/lib/game";
+import { sfxPick } from "@/lib/sfx";
 import { binds } from "@/lib/keys";
+import { K, planX, planZ } from "@/lib/buildHouse";
+
+const SX0 = planX(318), SX1 = planX(375), SZ0 = planZ(148), SZ1 = planZ(336);
+const onStair = (p: THREE.Vector3) => p.y < 0.12 && p.x > SX0 && p.x < SX1 && p.z > SZ0 && p.z < SZ1;
+const stairY = (z: number) => { const pz = z / K + 300; return pz < 159 ? 0.06 : pz > 162 + 14 * 11.63 ? -2.68 : (6 - (THREE.MathUtils.clamp(Math.floor((pz - 162) / 11.63), 0, 13) + 1) * (274 / 15)) / 100; };
 
 const KEYS: Record<string, [number, number]> = {
   KeyW: [0, 1], ArrowUp: [0, 1],
@@ -14,11 +20,23 @@ const KEYS: Record<string, [number, number]> = {
   KeyD: [1, 0], ArrowRight: [1, 0],
 };
 
-const RAY_HEIGHTS = [0.4, 0.62, 0.85, 1.0];
+const RAY_HEIGHTS = [0.4, 0.5, 0.55, 0.62, 0.72, 0.85, 1.0];
 const CROUCH_RAYS = [0.35, 0.5];
 const UP = new THREE.Vector3(0, 1, 0);
 
+let jumped = false, lastStep = 0;
+
 export default function Player({ spawn = [0, 0.06, 0] as [number, number, number], yaw = 0 }) {
+  const plc = useRef<ComponentRef<typeof PointerLockControls>>(null);
+  useEffect(() => {
+    game.lock = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => (navigator as unknown as { keyboard?: { lock: (k: string[]) => Promise<void> } }).keyboard?.lock(["Escape"])).catch(() => {});
+      plc.current?.lock();
+    };
+    const esc = (e: KeyboardEvent) => { if (e.code === "Escape" && document.pointerLockElement) document.exitPointerLock(); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
   const camera = useThree((s) => s.camera);
 
   const s = useMemo(() => {
@@ -39,7 +57,10 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       down: new THREE.Vector3(0, -1, 0),
       euler: new THREE.Euler(0, 0, 0, "YXZ"),
       near: [] as THREE.Object3D[],
+      dyn: [] as THREE.Box3[],
       peekLook: 0,
+      peekSide: 0,
+      peekPitch: 0,
     };
   }, []);
 
@@ -48,11 +69,13 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     const kd = (e: KeyboardEvent) => {
       s.pressed.add(e.code);
       if (e.code === binds.interact) game.interactDown = true;
-      if (e.code === binds.interact && game.locked && !e.repeat) {
+      if (!game.ready) return;
+      if (/^Digit[123]$/.test(e.code) && game.locked && !game.mini && !e.repeat) { const i = +e.code[5] - 1; game.hand = game.hand === i || i >= game.keys.length ? -1 : i; }
+      if (e.code === binds.interact && game.locked && !game.mini && !e.repeat) {
         game.interact = true;
       }
       if (e.code === binds.run || e.code === "ShiftRight") s.run = true;
-      if (e.code === binds.jump && game.locked && !e.repeat && s.vy === 0 && performance.now() > game.busy) s.vy = 1.3;
+      if (e.code === binds.jump && game.locked && !game.mini && !e.repeat && s.vy === 0 && performance.now() > game.busy) { s.vy = 1.3; jumped = true; }
     };
     const ku = (e: KeyboardEvent) => {
       s.pressed.delete(e.code);
@@ -60,8 +83,9 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       if (e.code === binds.run || e.code === "ShiftRight") s.run = false;
     };
     const md = (e: MouseEvent) => {
-      if (e.button !== 0 || !game.locked) return;
+      if (e.button !== 0 || !game.locked || game.mini || !game.ready) return;
       game.grab = true;
+      game.click = true;
       game.interact = true;
     };
     const mu = (e: MouseEvent) => e.button === 0 && (game.grab = false);
@@ -99,16 +123,27 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     const rays = game.crouch ? CROUCH_RAYS : RAY_HEIGHTS;
     for (const h of rays) {
       s.ray.set(s.tmp.set(s.feet.x, s.feet.y + h, s.feet.z), s.dir);
-      if (s.ray.intersectObjects(s.near, false).length) return true;
+      if (s.ray.intersectObjects(s.near, false).some((h) => !h.object.userData.stair && !(h.object.userData.climb && s.feet.y > 0.12))) return true;
+    }
+    const fx = s.feet.x + (axis === "x" ? step : 0), fz = s.feet.z + (axis === "z" ? step : 0);
+    for (const b of s.dyn) {
+      if (b.min.y > s.feet.y + CHILD.height || b.max.y < s.feet.y + 0.08) continue;
+      const after = Math.hypot(fx - THREE.MathUtils.clamp(fx, b.min.x, b.max.x), fz - THREE.MathUtils.clamp(fz, b.min.z, b.max.z));
+      const before = Math.hypot(s.feet.x - THREE.MathUtils.clamp(s.feet.x, b.min.x, b.max.x), s.feet.z - THREE.MathUtils.clamp(s.feet.z, b.min.z, b.max.z));
+      if (after < CHILD.radius && after < before) return true;
     }
     const nx = s.feet.x + (axis === "x" ? step + Math.sign(step) * CHILD.radius * 0.5 : 0);
     const nz = s.feet.z + (axis === "z" ? step + Math.sign(step) * CHILD.radius * 0.5 : 0);
-    return groundAt(nx, nz, s.feet.y + rays[0]) - s.feet.y > CHILD.step;
+    s.ray.set(s.tmp.set(nx, s.feet.y + rays[0], nz), s.down);
+    s.ray.far = 6;
+    const gh = s.ray.intersectObjects(s.near, false)[0];
+    return !!gh && !(gh.object.userData.climb && s.feet.y > 0.12) && gh.point.y - s.feet.y > CHILD.step;
   };
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     s.near = game.colliders.filter((o, i) => !o.userData.held && game.boxes[i].distanceToPoint(s.feet) < 1.5);
+    s.dyn = game.boxes.filter((b, i) => game.colliders[i].userData.drawer && b.distanceToPoint(s.feet) < 1);
 
     let ix = 0, iz = 0;
     s.pressed.forEach((c) => {
@@ -128,7 +163,10 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       let eyeOff = -0.36, lean = 0;
       const mdy = Math.atan2(Math.sin(s.euler.y - s.lastYaw), Math.cos(s.euler.y - s.lastYaw));
       s.peekLook = game.peek && t > 0.5 ? THREE.MathUtils.clamp(s.peekLook + mdy, -0.7, 0.7) : s.peekLook * (1 - k);
+      s.peekPitch = game.peek && t > 1.2 ? THREE.MathUtils.clamp(s.peekPitch + (s.euler.x - s.lastPitch), -0.3, 0.22) : s.peekPitch * (1 - k);
       const ty = yaw + s.peekLook;
+      s.peekSide = game.peek && t > 1.2 ? THREE.MathUtils.clamp(s.peekSide + ix * dt * 0.5, -0.35, 0.35) : game.peek ? s.peekSide : s.peekSide * (1 - k);
+      const rx = Math.cos(yaw) * s.peekSide, rz = -Math.sin(yaw) * s.peekSide;
       s.euler.y = s.lastYaw + Math.atan2(Math.sin(ty - s.lastYaw), Math.cos(ty - s.lastYaw)) * k;
       if (game.peek && t < 0.5) {
         const a = ez(t / 0.5);
@@ -137,14 +175,18 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       } else if (game.peek) {
         const b = ez((t - 0.5) / 0.75);
         s.feet.copy(game.peekPos);
-        s.euler.x = -0.6 + 0.66 * b;
+        s.feet.x += rx;
+        s.feet.z += rz;
+        s.euler.x = -0.6 + 0.66 * b + s.peekPitch;
         s.euler.z = 0.38 * b + Math.sin(t * 1.3) * 0.015 * b;
         eyeOff = -0.36 - 0.34 * b;
         lean = 0.36 * b;
       } else {
         const d = ez(peekT);
         s.feet.copy(game.peekPos);
-        s.euler.x = 0.06 - 0.36 * d;
+        s.feet.x += rx;
+        s.feet.z += rz;
+        s.euler.x = 0.06 + s.peekPitch - 0.36 * d;
         s.euler.z = 0.38 * (1 - d);
         eyeOff = -0.7 + 0.34 * d - Math.sin(d * Math.PI) * 0.04;
         lean = 0.36 * (1 - d);
@@ -173,11 +215,11 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       let eyeOff = -0.4;
       if (game.sit) {
         const ta = game.sitApproach, t0 = (performance.now() - game.sitStart) / 1000, t = t0 - ta + 0.45;
-        const fx = sp.x - 0.42;
+        const sd = game.sitDir, fx = sp.x + sd.x * 0.42, fz = sp.z + sd.z * 0.42;
         game.holding = game.press = t > 0.3 && t < 1.12;
         if (game.holding) {
-          game.handle.set(sp.x - 0.14, game.seatY + 0.045, sp.z + 0.15);
-          game.gripL.set(sp.x - 0.14, game.seatY + 0.045, sp.z - 0.15);
+          game.handle.set(sp.x + sd.x * 0.14 + sd.z * 0.15, game.seatY + 0.045, sp.z + sd.z * 0.14 - sd.x * 0.15);
+          game.gripL.set(sp.x + sd.x * 0.14 - sd.z * 0.15, game.seatY + 0.045, sp.z + sd.z * 0.14 + sd.x * 0.15);
         }
         if (t0 < ta) {
           const P = game.sitPath;
@@ -188,22 +230,22 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
           const sl = P[i].distanceTo(P[i - 1]) || 1;
           s.feet.lerpVectors(P[i - 1], P[i], Math.min(1, d / sl));
           const left = total * (1 - ez(t0 / ta));
-          turnTo(left < 0.35 ? -Math.PI / 2 : Math.atan2(-(P[i].x - P[i - 1].x), -(P[i].z - P[i - 1].z)));
+          turnTo(left < 0.35 ? game.sitYaw - Math.PI : Math.atan2(-(P[i].x - P[i - 1].x), -(P[i].z - P[i - 1].z)));
           s.euler.x += ((left < 0.35 ? -0.35 : -0.1) - s.euler.x) * k;
           eyeOff = 0;
           game.speed = 1.3;
           game.bob += (1.3 * dt / CHILD.stride) * Math.PI;
         } else if (t < 1.0) {
           const b = ez((t - 0.45) / 0.55);
-          s.feet.set(fx + (sp.x - fx) * b, 0.06 + (sp.y + 0.02) * b + Math.sin(b * Math.PI) * 0.09, sp.z);
-          turnTo(-Math.PI / 2);
+          s.feet.set(fx + (sp.x - fx) * b, 0.06 + (sp.y + 0.02) * b + Math.sin(b * Math.PI) * 0.09, fz + (sp.z - fz) * b);
+          turnTo(game.sitYaw - Math.PI);
           s.euler.x += (-0.65 - s.euler.x) * k;
           eyeOff = -0.1 - 0.25 * Math.sin(b * Math.PI) - 0.1 * b;
           s.euler.z = Math.sin(b * Math.PI * 2) * 0.05;
         } else if (t < 1.55) {
           const c = ez((t - 1.0) / 0.55);
           s.feet.set(sp.x, sp.y + 0.08 - 0.08 * c, sp.z);
-          s.euler.y = -Math.PI / 2 + Math.PI * c;
+          s.euler.y = game.sitYaw - Math.PI + Math.PI * c;
           s.euler.x += (-0.05 - s.euler.x) * k;
           s.euler.z = 0;
           eyeOff = -0.2 - 0.2 * c - Math.sin(c * Math.PI) * 0.04;
@@ -240,14 +282,14 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       s.euler.x += (tp - s.euler.x) * kk;
       camera.quaternion.setFromEuler(s.euler);
     }
-    const want = game.holding || s.pressed.has(binds.crouch) || s.pressed.has("ControlLeft");
+    const want = (game.holding && !game.sheetHeld) || s.pressed.has(binds.crouch) || s.pressed.has("ControlLeft");
     if (!want && game.crouch) {
       s.ray.set(s.tmp.set(s.feet.x, s.feet.y + 0.3, s.feet.z), UP);
       s.ray.far = 0.75;
       game.crouch = s.ray.intersectObjects(s.near, false).length > 0;
     } else game.crouch = want;
     game.tip = !game.crouch && s.pressed.has(binds.tip);
-    const speed = game.locked && len > 0 && !busy ? (game.crouch ? CHILD.walk * 0.5 : game.tip ? CHILD.walk * 0.6 : s.run ? CHILD.run : CHILD.walk) : 0;
+    const speed = game.locked && !game.mini && !game.cine && len > 0 && !busy ? (game.crouch ? CHILD.walk * 0.5 : game.tip ? CHILD.walk * 0.6 : s.run ? CHILD.run : CHILD.walk) : 0;
     if (len > 0) { wx /= len; wz /= len; }
     let spd = speed;
     const ph = (performance.now() - game.busyStart) / game.busyDur;
@@ -263,9 +305,15 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     s.vel.z += (wz * spd - s.vel.z) * accel;
 
     const sx = s.vel.x * dt, sz = s.vel.z * dt;
-    if (blocked("x", sx)) s.vel.x = 0; else s.feet.x += sx;
-    if (blocked("z", sz)) s.vel.z = 0; else s.feet.z += sz;
+    if (onStair(s.feet)) {
+      s.feet.x = THREE.MathUtils.clamp(s.feet.x + sx, SX0 + CHILD.radius, SX1 - CHILD.radius);
+      s.feet.z += sz;
+    } else {
+      if (blocked("x", sx)) s.vel.x = 0; else s.feet.x += sx;
+      if (blocked("z", sz)) s.vel.z = 0; else s.feet.z += sz;
+    }
     game.shoveBlocked = false;
+    if (onStair(s.feet)) game.shove.set(0, 0, 0);
     if (game.shove.x || game.shove.z) {
       const hx = game.shove.x, hz = game.shove.z;
       if (blocked("x", hx)) game.shoveBlocked = true; else s.feet.x += hx;
@@ -273,8 +321,9 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       game.shove.set(0, 0, 0);
     }
 
-    const g = groundAt(s.feet.x, s.feet.z, s.feet.y + RAY_HEIGHTS[0]);
+    const g = onStair(s.feet) ? stairY(s.feet.z) : groundAt(s.feet.x, s.feet.z, s.feet.y + RAY_HEIGHTS[0]);
     if (s.vy <= 0 && g >= s.feet.y - 0.02) {
+      jumped = false;
       s.feet.y = g;
       s.vy = 0;
     } else {
@@ -285,6 +334,9 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
     const moved = Math.hypot(sx, sz);
     game.speed = moved / dt || 0;
     game.bob += (moved / CHILD.stride) * Math.PI;
+    const stepN = Math.floor(game.bob / Math.PI);
+    if (stepN !== lastStep && s.vy === 0 && game.speed > 0.3) sfxPick(s.feet.y < -0.6 ? ["pas/carrelage_1", "pas/carrelage_2", "pas/carrelage_3", "pas/carrelage_4"] : ["pas/bois_1", "pas/bois_2", "pas/bois_3", "pas/bois_4"], (game.crouch ? 0.05 : 0.11) * Math.min(1.4, game.speed / CHILD.walk), 0.1);
+    lastStep = stepN;
     const walk = Math.min(game.speed / CHILD.walk, 1.6);
 
     s.eyeY += (s.feet.y + CHILD.eye + (game.tip ? 0.09 : 0) - (game.crouch ? 0.36 : 0) - s.eyeY) * (1 - Math.exp(-dt * 10));
@@ -306,10 +358,17 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
 
   return (
     <PointerLockControls
+      ref={plc}
+      selector="#no-auto-lock"
       minPolarAngle={0.15}
       maxPolarAngle={Math.PI - 0.1}
       pointerSpeed={0.8}
-      onLock={() => (game.locked = true)}
+      onLock={() => {
+        if (game.lockPending) return;
+        game.locked = true;
+        game.started = true;
+        game.resume = false;
+      }}
       onUnlock={() => {
         game.locked = false;
         game.grab = false;

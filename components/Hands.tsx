@@ -302,7 +302,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
 
     rig(cur[0], A, B, 0, t);
     rig(cur[1], A, B, N, t);
-    const hp: V3 = [1.4 * (0.72 - sm[0] * 0.12 + sway + bx), 1.4 * (-2.6 + ease * 1.62 + sm[1] * 0.08 + by), 1.4 * (-2.1 - ease * 0.15)];
+    const hp: V3 = [1.4 * (0.72 - sm[0] * 0.12 + sway + bx), 1.4 * (-3.6 + ease * 2.62 + sm[1] * 0.08 + by), 1.4 * (-2.1 - ease * 0.15)];
     const gw = Math.max(reach, hold);
     hp[0] += (kt.x - hp[0]) * gw; hp[1] += (kt.y - hp[1]) * gw; hp[2] += (kt.z - hp[2]) * gw;
     clampArm(hp, SHOULDER);

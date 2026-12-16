@@ -630,10 +630,10 @@ export default function House() {
       } else {
         const kc = 1 - Math.exp(-delta * 4);
         fr.cam = Math.min(1, fr.cam + delta * 1.5);
-        camera.position.lerp(tmpV.set(TUB.x, 2.25, TUB.z), THREE.MathUtils.smoothstep(fr.cam, 0, 1));
-        lgr.q.setFromEuler(legoE.set(-Math.PI / 2 + 0.001, 0, 0, "YXZ"));
+        camera.position.lerp(tmpV.set(TUB.x, 1.75, TUB.z - 0.8), THREE.MathUtils.smoothstep(fr.cam, 0, 1));
+        lgr.q.setFromEuler(legoE.set(-Math.atan2(1.55, 0.8), Math.PI, 0, "YXZ"));
         camera.quaternion.slerp(lgr.q, Math.min(1, kc * 1.5));
-        legoZoom(48, delta);
+        legoZoom(52, delta);
         const hk = fr.hook.position;
         hk.x += (fr.aim.x - hk.x) * Math.min(1, delta * 6);
         hk.z += (fr.aim.z - hk.z) * Math.min(1, delta * 6);

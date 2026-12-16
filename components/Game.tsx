@@ -86,9 +86,10 @@ function TorchHint() {
   useEffect(() => {
     let id = 0;
     const tick = () => {
-      const on = game.hand >= 0 && game.keys[game.hand] === "torch" && !game.cine && game.menu < 0.5;
+      const torch = game.hand >= 0 && game.keys[game.hand] === "torch" && !game.cine && game.menu < 0.5;
+      const on = torch || game.fishing || (game.vacHeld && game.menu < 0.5);
       el.current!.style.opacity = on ? "1" : "0";
-      txt.current!.textContent = game.torchOn ? "Éteindre" : "Allumer";
+      if (on) txt.current!.textContent = game.fishing ? "Cliquer pour pêcher" : game.vacHeld ? "Maintenir clic pour aspirer" : game.torchOn ? "Éteindre" : "Allumer";
       id = requestAnimationFrame(tick);
     };
     tick();

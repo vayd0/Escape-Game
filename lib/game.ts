@@ -55,6 +55,8 @@ export const game = {
   hand: -1,
   carry: false,
   carryKind: "",
+  vacHeld: false,
+  fishing: false,
   handLocal: new Matrix4(),
   click: false,
   torchOn: false,

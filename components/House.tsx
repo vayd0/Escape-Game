@@ -781,6 +781,8 @@ export default function House() {
     for (const q of c.keys) if (q.g !== held && q.g.userData.inHand) { q.g.visible = false; q.g.userData.inHand = false; }
     if (vr.held && game.hand >= 0) game.hand = -1;
     game.carry = (!!held || vr.held) && !game.cine;
+    game.vacHeld = vr.held && !game.cine;
+    game.fishing = fishRef.current.on && !fishRef.current.done && fishRef.current.lift < 0;
     if (vr.held) {
       vr.run += ((game.grab ? 1 : 0) - vr.run) * (1 - Math.exp(-delta * 8));
       vr.ph += delta * 7 * vr.run;

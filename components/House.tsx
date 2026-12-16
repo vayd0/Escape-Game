@@ -26,7 +26,7 @@ type Door = {
 
 type Drawer = { knob: THREE.Object3D; ang?: number; at?: number; group: THREE.Group; out?: THREE.Vector3; t: number; target: number; mid: THREE.Vector3; closed: number; idx: number[] };
 
-type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; mobile: THREE.Group; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; fridge: { low: THREE.Object3D; high: THREE.Object3D }; vase: { mesh: THREE.Mesh; shards: THREE.Mesh[]; label: THREE.Mesh; bowl: THREE.Object3D }; mice: THREE.Group[]; keys: { id: string; g: THREE.Group }[]; vac: THREE.Group; astro: THREE.Group; lego: (px: number, py: number, h: number, col: number, ry: number) => THREE.Group; dispose: () => void };
+type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; mobile: THREE.Group; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; fridge: { low: THREE.Object3D; high: THREE.Object3D }; vase: { mesh: THREE.Mesh; shards: THREE.Mesh[]; label: THREE.Mesh; bowl: THREE.Object3D }; mice: THREE.Group[]; keys: { id: string; g: THREE.Group }[]; vac: THREE.Group; astro: THREE.Group; helm: THREE.Group; lego: (px: number, py: number, h: number, col: number, ry: number) => THREE.Group; dispose: () => void };
 
 const ROOMS: [number, number[][]][] = [
   [3, [[392, 78, 991, 506], [392, 506, 779, 604]]],
@@ -156,7 +156,7 @@ const dotTex = () => {
 const sofaMid = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const tmpV = new THREE.Vector3();
-const LEGO = new THREE.Vector3(planX(1046), 0.1, planZ(150)), ASTRO = new THREE.Vector3(planX(1006), 0.97, planZ(268)), kennelP = new THREE.Vector3();
+const LEGO = new THREE.Vector3(planX(1046), 0.1, planZ(150)), ASTRO = new THREE.Vector3(planX(1122), 0.2, planZ(234)), kennelP = new THREE.Vector3();
 const fishUp = new THREE.Vector3(0, 1, 0), fishTip = new THREE.Vector3(), fishDir = new THREE.Vector3(), fishBase = new THREE.Vector3();
 const TUB = new THREE.Vector3(planX(185), 0.2, planZ(462));
 const LS = 1.6, ST = 0.016 * LS, LSLOTS = [[4, 0, 0], [8, 0, 0], [12, 0, 0], [1, 0, Math.PI / 2], [15, 0, Math.PI / 2]];
@@ -405,6 +405,7 @@ export default function House() {
         d.group.rotation.y = d.open;
       });
     game.astro = c.astro.clone();
+    c.helm.traverse((o) => skip.add(o));
     const merged = mergeStatic(added, skip);
     const dyn = new Set<THREE.Object3D>([...skip].filter((o) => !o.userData.drawer));
     st.meshes.forEach((o) => dyn.add(o));
@@ -430,6 +431,7 @@ export default function House() {
     c.vase.shards.forEach((sh) => shine(sh, shineShards));
     c.keys.forEach((q) => shine(q.g, shineOn));
     shine(c.stool, shineOn);
+    shine(c.helm, shineOn);
     c.keys.forEach((q) => fpOf(q.g));
     c.vase.shards.forEach(fpOf);
     fpOf(c.vac.userData.grip);
@@ -705,7 +707,7 @@ export default function House() {
     if (vs.state >= 2 && cineRef.current.done) {
       let best = REACH;
       for (const sh of c.vase.shards) {
-        if (!sh.visible || !sh.userData.rest || sh.userData.pk || (sh.userData.ash && vacRef.current.ash > 0.2) || (sh.userData.slide && !game.peek)) continue;
+        if (!sh.visible || !sh.userData.rest || sh.userData.pk || (sh.userData.ash && vacRef.current.ash > 0.2) || (sh.userData.slide && !game.peek) || sh.userData.mobile) continue;
         const wp = sh.getWorldPosition(sh.userData.wp ??= new THREE.Vector3());
         const r = game.peek ? 0.15 : Math.max(sh.geometry.boundingSphere!.radius, 0.04);
         const d = camera.position.distanceTo(wp);
@@ -737,7 +739,7 @@ export default function House() {
     }
     const SQ = SEATS[seatI];
     if (sofaHit) { if (SQ.wc) sofaMid.set(SQ.x, 0.62, SQ.z); else sofaMid.set(SQ.x + SQ.sit - 0.05, 0.62, THREE.MathUtils.clamp(tmpV.z, SQ.z - SQ.L + 0.3, SQ.z + SQ.L - 0.3)); }
-    const onAstro = !game.mini && !vr.held && !shardHit && !onLego && aimAt(ASTRO, 0.12, 1.6);
+    const onAstro = !game.mini && !vr.held && !shardHit && !onLego && aimAt(ASTRO, 0.2, 1.8);
     const looked = onLego || onKennel || onFish || onAstro ? null : st.held || onStool ? st : door ?? drw;
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.pending === undefined && active.current !== door && waiting.current?.d !== door);
@@ -1387,6 +1389,7 @@ export default function House() {
           (sh) => flat(sh, planX(1205), planZ(420), 0.062),
           (sh) => {
             c.mobile.attach(sh);
+            sh.userData.mobile = true;
             const a = 0.8, x = Math.cos(a) * 0.24, z = Math.sin(a) * 0.24, top = -0.3, y = -0.95;
             sh.position.set(x, y, z);
             sh.quaternion.identity();

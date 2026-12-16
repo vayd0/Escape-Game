@@ -705,11 +705,11 @@ export default function House() {
       for (const sh of c.vase.shards) {
         if (!sh.visible || !sh.userData.rest || sh.userData.pk || (sh.userData.ash && vacRef.current.ash > 0.2)) continue;
         const wp = sh.getWorldPosition(sh.userData.wp ??= new THREE.Vector3());
-        const r = Math.max(sh.geometry.boundingSphere!.radius, 0.04);
+        const r = game.peek ? 0.15 : Math.max(sh.geometry.boundingSphere!.radius, 0.04);
         const d = camera.position.distanceTo(wp);
         if (d < best && ray.ray.distanceSqToPoint(wp) < r * r) { best = d; shardHit = sh; }
       }
-      if (shardHit && hit && hit.distance < best) shardHit = null;
+      if (shardHit && hit && hit.distance < best && !game.peek) shardHit = null;
     }
     if (!game.cine) {
       let best = shardHit ? camera.position.distanceTo(shardHit.userData.wp) : REACH;
@@ -1458,7 +1458,7 @@ export default function House() {
         if (sh.userData.rest || sh.parent !== scene) return;
         moving = true;
         const v = sh.userData.v as THREE.Vector3, w = sh.userData.w as THREE.Vector3;
-        v.y -= 9.8 * delta;
+        if (!(sh.userData.bowl && sh.userData.tb <= 0)) v.y -= 9.8 * delta;
         sh.position.addScaledVector(v, delta);
         const wl = w.length();
         if (wl > 0.01) sh.rotateOnWorldAxis(tmpV.copy(w).divideScalar(wl), wl * delta);

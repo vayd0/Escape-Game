@@ -281,7 +281,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     if (mesh2.current) mesh2.current.visible = r > 0.01 && two > 0.01;
     if (r <= 0.01) return;
     const PP = game.press ? PRESS : game.ball ? BP : PINCH;
-    const hpose = game.press ? POSES.press : game.ball ? POSES.ball : POSES.pinch;
+    const hpose = game.press ? POSES.press : game.ball ? POSES.ball : game.mini === "fish" ? POSES.torch : POSES.pinch;
     lerpPose(cur[1], game.holding ? hpose : POSES.rest, k);
     lerpPose(cur[0], door && (dp < 0.15 || dp > game.rel) ? POSES.open : game.holding ? hpose : carry ? (POSES[game.carryKind] ?? POSES.pinch) : door ? POSES.hold : pk < 1 && pk > 0.2 ? POSES.pinch : up ? POSES.grab : POSES.rest, door ? 1 - Math.exp(-dt * 16) : k);
     const S = THREE.MathUtils.smoothstep;

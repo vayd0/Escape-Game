@@ -428,6 +428,7 @@ export default function House() {
     });
     c.vase.shards.forEach((sh) => shine(sh, shineShards));
     c.keys.forEach((q) => shine(q.g, shineOn));
+    shine(c.stool, shineOn);
     c.keys.forEach((q) => fpOf(q.g));
     c.vase.shards.forEach(fpOf);
     fpOf(c.vac.userData.grip);

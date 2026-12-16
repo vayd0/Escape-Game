@@ -235,7 +235,7 @@ export default function Space() {
     body.rotation.set(0, 0, 0);
     body.scale.setScalar(5);
     const pivot = (x: number, y: number) => { const pv = new THREE.Group(); pv.position.set(x, y, 0); body.add(pv); return pv; };
-    const legs = [pivot(-0.01, 0.033), pivot(0.01, 0.033)], arms = [pivot(-0.025, 0.072), pivot(0.025, 0.072)];
+    const legs = [pivot(-0.01, 0.033), pivot(0.01, 0.033)], arms = [pivot(-0.019, 0.07), pivot(0.019, 0.07)];
     [...body.children].forEach((o) => {
       if (!(o as THREE.Mesh).isMesh) return;
       const sd = o.position.x < 0 ? 0 : 1;
@@ -305,9 +305,12 @@ export default function Space() {
     if (!live) r.jump = false;
     if (r.ground) {
       r.v.copy(r.f).multiplyScalar(mv * SPEED);
-      if (r.jump) { r.v.addScaledVector(r.n, JUMP); r.ground = false; r.stretch = 1; }
+      if (r.jump) { r.v.multiplyScalar(0.3).addScaledVector(r.n, JUMP); r.ground = false; r.stretch = 1; }
     } else {
-      r.v.addScaledVector(r.n, -G * dt).addScaledVector(r.f, mv * 1.6 * dt);
+      let vr = r.v.dot(r.n);
+      r.v.addScaledVector(r.n, -vr).multiplyScalar(Math.exp(-dt * 2.5)).addScaledVector(r.f, mv * 2.2 * dt).clampLength(0, 1.6);
+      vr = Math.max(-1.8, vr - (vr > 0 ? G : G * 0.35) * dt);
+      r.v.addScaledVector(r.n, vr);
     }
     r.jump = false;
     const gap0 = r.p.distanceTo(pl.c) - pl.r, vr0 = r.v.dot(r.n);
@@ -351,7 +354,7 @@ export default function Space() {
     r.arms.forEach((a, i) => {
       const sd = i ? 1 : -1;
       const tx = air ? -0.3 + Math.sin(now * 5 + i) * 0.15 : -sw * 0.65 * r.sp * sd + Math.sin(now * 1.8) * 0.04 - flex * 0.4;
-      const tz = air ? sd * (1.5 - fall * 0.5) : sd * (0.12 + flex * 0.5 + r.sp * 0.05);
+      const tz = air ? sd * (0.95 - fall * 0.3) : sd * (0.12 + flex * 0.5 + r.sp * 0.05);
       a.rotation.x += (tx - a.rotation.x) * k;
       a.rotation.z += (tz - a.rotation.z) * k;
     });

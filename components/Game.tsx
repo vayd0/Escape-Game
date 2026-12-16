@@ -82,6 +82,7 @@ function FpsCap() {
 }
 
 function Blink() {
+  const box = useRef<HTMLDivElement>(null);
   const a = useRef<HTMLElement>(null);
   const b = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -89,13 +90,14 @@ function Blink() {
     const tick = () => {
       const t = `scaleY(${game.blink})`;
       a.current!.style.transform = b.current!.style.transform = t;
+      box.current!.style.background = `rgba(13,11,18,${game.blink ** 8})`;
       id = requestAnimationFrame(tick);
     };
     tick();
     return () => cancelAnimationFrame(id);
   }, []);
   return (
-    <div className="blink">
+    <div ref={box} className="blink">
       <i ref={a} />
       <i ref={b} />
     </div>

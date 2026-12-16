@@ -469,7 +469,7 @@ export default function Space() {
     r.jv.copy(r.dir).multiplyScalar(mv * SPEED * 0.8).addScaledVector(r.n, JUMP);
     r.sn.copy(r.n);
     const start = r.k;
-    let land = -1, used = 0;
+    let land = -1;
     for (let i = 0; i < 100 && land < 0; i++) {
       let k = 0, gap = Infinity;
       PLANETS.forEach((pl, j) => { const d = r.jp.distanceTo(pl.c) - pl.r; if (d < gap) { gap = d; k = j; } });
@@ -487,9 +487,8 @@ export default function Space() {
       PLANETS.forEach((pl, j) => { const d = r.jp.distanceTo(pl.c) - pl.r; if (d < gap) { gap = d; k = j; } });
       if (gap <= 0.005 && i > 2) { land = k; r.sn.copy(r.jp).sub(PLANETS[k].c).normalize(); r.jp.copy(PLANETS[k].c).addScaledVector(r.sn, PLANETS[k].r); break; }
       if (gap > 3.5) break;
-      if (i % 2 === 1 && i > 2 && used < 60) { r.m.makeTranslation(r.jp.x, r.jp.y, r.jp.z); r.dots.setMatrixAt(used++, r.m); }
     }
-    r.dots.count = used;
+    r.dots.count = 0;
     r.dots.instanceMatrix.needsUpdate = true;
     const col = land < 0 ? 0xff6b6b : land !== start ? 0x8dffa8 : 0xffffff;
     (r.dots.material as THREE.MeshBasicMaterial).color.setHex(col);

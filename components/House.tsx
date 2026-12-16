@@ -734,10 +734,13 @@ export default function House() {
     if (!hit && !st.held && !game.crouch && !game.sit) {
       SEATS.forEach((q, i) => { if (!sofaHit && ray.ray.intersectBox(q.box, tmpV) && tmpV.distanceTo(camera.position) < 1.8) { sofaHit = true; seatI = i; } });
     }
+    const walled = () => { ray.far = 1.8; const w = ray.intersectObjects(game.colliders, false)[0]; ray.far = REACH; return !!w && w.distance < tmpV.distanceTo(camera.position) - 0.15; };
+    if (sofaHit && walled()) sofaHit = false;
     let peekHit = false;
     if (!hit && !st.held && game.crouch && !game.sit && !game.peek) {
       SEATS.forEach((q, i) => { if (!peekHit && !q.wc && ray.ray.intersectBox(q.box, tmpV) && tmpV.distanceTo(camera.position) < 1.6) { peekHit = true; seatI = i; } });
     }
+    if (peekHit && walled()) peekHit = false;
     const SQ = SEATS[seatI];
     if (sofaHit) { if (SQ.wc) sofaMid.set(SQ.x, 0.62, SQ.z); else sofaMid.set(SQ.x + SQ.sit - 0.05, 0.62, THREE.MathUtils.clamp(tmpV.z, SQ.z - SQ.L + 0.3, SQ.z + SQ.L - 0.3)); }
     const onAstro = !game.mini && !vr.held && !shardHit && !onLego && aimAt(ASTRO, 0.2, 1.8);

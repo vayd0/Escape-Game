@@ -273,7 +273,7 @@ export default function Hands({ skin = "#f6c9a6", sleeve = "#f2b63c" }: { skin?:
     const two = hs.current;
     const carry = game.carry && !door && !game.holding;
     const pk = carry ? 9 : (performance.now() - game.pocket) / 420;
-    const up = door || carry || game.holding || (pk < 1.6 ? pk < 1 : game.grab || t < holdUntil.current || performance.now() - game.poke < 700);
+    const up = game.mini !== "space" && (door || carry || game.holding || (pk < 1.6 ? pk < 1 : game.grab || t < holdUntil.current || performance.now() - game.poke < 700));
     if (!up && pk < 1.6) raise.current = 0;
     raise.current += ((up ? 1 : 0) - raise.current) * (1 - Math.exp(-dt * (up ? 10 : 4)));
     const r = raise.current;

@@ -5,6 +5,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { EffectComposer, N8AO } from "@react-three/postprocessing";
 import { Stats } from "@react-three/drei";
 import House from "./House";
+import Space from "./Space";
 import Player from "./Player";
 import Hands from "./Hands";
 import Furniture from "./Furniture";
@@ -78,6 +79,27 @@ function FpsCap() {
     return () => cancelAnimationFrame(id);
   }, [advance, clock]);
   return null;
+}
+
+function Blink() {
+  const a = useRef<HTMLElement>(null);
+  const b = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let id = 0;
+    const tick = () => {
+      const t = `scaleY(${game.blink})`;
+      a.current!.style.transform = b.current!.style.transform = t;
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return (
+    <div className="blink">
+      <i ref={a} />
+      <i ref={b} />
+    </div>
+  );
 }
 
 function TorchHint() {
@@ -185,6 +207,7 @@ export default function Game() {
         <Menu />
         <Stats />
         <House />
+        <Space />
         <Outside />
         <Suspense fallback={null}>
           <Furniture />
@@ -199,6 +222,7 @@ export default function Game() {
       <Shards />
       <LegoGame />
       <TorchHint />
+      <Blink />
       <svg className="inv" viewBox="0 0 1401 438" aria-hidden>
         <path d="M0 324.534V100.638C0 61.3707 30.2873 28.7511 69.4464 25.8435L330.505 6.4595C376.282 3.06052 414.344 41.2113 410.84 86.9798L389.984 359.347C386.723 401.941 348.596 433.213 306.187 428.077L65.9838 398.99C28.3247 394.43 0 362.468 0 324.534Z" />
         <path d="M913.966 339.551L887.445 82.5513C883.499 44.3138 851.282 15.25 812.841 15.25H588.159C549.718 15.25 517.501 44.3138 513.555 82.5514L487.034 339.551C482.47 383.783 517.172 422.25 561.638 422.25H839.362C883.828 422.25 918.53 383.783 913.966 339.551Z" />

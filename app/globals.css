@@ -46,3 +46,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .lego-x { position: absolute; top: 24px; right: 30px; padding: 0; border: 0; background: none; cursor: pointer; }
 .lego-x img { display: block; height: 58px; }
 @keyframes lego-in { from { opacity: 0; } to { opacity: 1; } }
+.blink { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+.blink i { position: absolute; left: -10%; right: -10%; height: 52%; background: #0d0b12; transform: scaleY(0); }
+.blink i:first-child { top: 0; transform-origin: top; border-radius: 0 0 50% 50% / 0 0 40% 40%; }
+.blink i:last-child { bottom: 0; transform-origin: bottom; border-radius: 50% 50% 0 0 / 40% 40% 0 0; }

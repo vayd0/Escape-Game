@@ -113,12 +113,12 @@ function buildPlanet(p: (typeof PLANETS)[number], i: number, cam: { value: THREE
 export default function Space() {
   const { scene, camera, gl } = useThree();
   const s = useRef({
-    st: 0, t: 0, rb: -1, hold: 0, got: -1, dyaw: 0, pitch: 0.5, k: 0, last: 0, ground: false, jump: false, ph: 0, sp: 0, land: 1, imp: 0, stretch: 0,
+    st: 0, t: 0, rb: -1, intro: 0, hold: 0, got: -1, dyaw: 0, pitch: 0.5, k: 0, last: 0, ground: false, jump: false, ph: 0, sp: 0, land: 1, imp: 0, stretch: 0,
     keys: new Set<string>(),
     fig: null as THREE.Group | null, body: null as THREE.Object3D | null,
     legs: [] as THREE.Object3D[], arms: [] as THREE.Object3D[],
     goal: new THREE.Vector3(), cam: { value: new THREE.Vector3() },
-    p: new THREE.Vector3(), v: new THREE.Vector3(), f: new THREE.Vector3(1, 0, 0), face: new THREE.Vector3(1, 0, 0), dir: new THREE.Vector3(),
+    p: new THREE.Vector3(), v: new THREE.Vector3(), f: new THREE.Vector3(1, 0, 0), face: new THREE.Vector3(1, 0, 0), dir: new THREE.Vector3(), cf: new THREE.Vector3(1, 0, 0), shot: new THREE.Vector3(), qs: new THREE.Quaternion(), n0: new THREE.Vector3(0, 1, 0), qn: new THREE.Quaternion(),
     giant: null as THREE.Mesh | null, src: null as THREE.Object3D | null, n: new THREE.Vector3(0, 1, 0),
     cp: new THREE.Vector3(), cu: new THREE.Vector3(0, 1, 0),
     q0: new THREE.Quaternion(), p0: new THREE.Vector3(),
@@ -228,8 +228,26 @@ export default function Space() {
     if (r.st === 2) {
       game.blink = r.t < DARK ? 1 : Math.max(0, 1 - (r.t - DARK) / SHUT);
       if (r.rb >= 0) game.blink = Math.max(game.blink, Math.min(1, r.rb / SHUT, (SHUT * 2 + 0.25 - r.rb) / SHUT));
-      play(dt, now, r.t > DARK);
+      if (r.t > DARK && !game.locked && r.got < 0) {
+        game.resume = true;
+        game.hint = game.hintHold = false;
+        r.keys.clear();
+        r.jump = false;
+        return;
+      }
+      if (r.intro < 1) r.dyaw = 0;
+      play(dt, now, r.t > DARK && r.intro >= 1);
       shard(dt);
+      if (r.intro < 1) {
+        if (r.t > DARK * 0.6) r.intro = Math.min(1, r.intro + dt / 4.5);
+        const e = r.intro * r.intro * r.intro * (r.intro * (r.intro * 6 - 15) + 10);
+        r.shot.set(1.25, 0.35, 0.9).add(r.goal);
+        camera.position.lerpVectors(r.shot, r.cp, e).addScaledVector(UP, Math.sin(Math.PI * e) * 2.2);
+        r.a.copy(r.goal).lerp(r.b, e);
+        r.dir.copy(UP).lerp(r.cu, e).normalize();
+        r.m.lookAt(camera.position, r.a, r.dir);
+        camera.quaternion.setFromRotationMatrix(r.m);
+      }
       if (r.got >= 0) {
         game.flash = Math.min(1, r.got / 0.18);
         if (r.got >= 0.3) {
@@ -243,7 +261,6 @@ export default function Space() {
         }
         return;
       }
-      if (r.t > DARK && !game.locked) game.mini = "";
       if (game.mini !== "space") { r.st = 3; r.t = 0; game.hint = game.hintHold = false; game.hold = 0; }
     } else if (r.st === 3) {
       game.blink = Math.min(1, r.t / SHUT);
@@ -329,6 +346,7 @@ export default function Space() {
     if (r.fig) r.fig.visible = true;
     scene.getObjectByName("spaceWorld")!.visible = true;
     r.k = r.last = 0;
+    r.intro = 0;
     spawn();
     r.st = 2;
     r.t = 0;
@@ -344,8 +362,9 @@ export default function Space() {
     r.face.set(1, 0, 0);
     r.pitch = 0.5;
     r.ground = true;
-    camAt(r.cp);
+    r.cf.copy(r.f);
     r.cu.copy(r.n);
+    camAt(r.cp);
   }
 
   function leave() {
@@ -355,7 +374,7 @@ export default function Space() {
     camera.position.copy(r.p0);
     camera.quaternion.copy(r.q0);
     r.keys.clear();
-    if (!game.locked) game.lock();
+    if (!game.locked) { game.resume = true; game.lock(); }
     r.st = 4;
     r.t = 0;
   }
@@ -367,18 +386,28 @@ export default function Space() {
     return best;
   }
 
+  function turn(c: THREE.Vector3) {
+    const r = s.current;
+    r.n0.copy(r.n);
+    r.n.copy(r.p).sub(c).normalize();
+    r.qn.setFromUnitVectors(r.n0, r.n);
+    r.f.applyQuaternion(r.qn);
+    r.face.applyQuaternion(r.qn);
+  }
+
   function play(dt: number, now: number, live: boolean) {
     const r = s.current, has = (l: string[]) => live && l.some((c) => r.keys.has(c));
     const fw = (has(FWD) ? 1 : 0) - (has(BACK) ? 1 : 0), sd = (has(RIGHT) ? 1 : 0) - (has(LEFT) ? 1 : 0);
     nearest();
     let pl = PLANETS[r.k];
-    r.n.copy(r.p).sub(pl.c).normalize();
+    turn(pl.c);
     for (const t of [r.f, r.face]) {
       t.addScaledVector(r.n, -t.dot(r.n));
       if (t.lengthSq() < 1e-4) t.set(1, 0, 0).addScaledVector(r.n, -r.n.x);
       t.normalize();
     }
     r.f.applyAxisAngle(r.n, r.dyaw);
+    r.cf.applyAxisAngle(r.cu, r.dyaw);
     r.dyaw = 0;
     r.dir.crossVectors(r.f, r.n).multiplyScalar(sd).addScaledVector(r.f, fw);
     const mv = r.dir.lengthSq() > 0 ? 1 : 0;
@@ -404,7 +433,7 @@ export default function Space() {
     r.p.addScaledVector(r.v, dt);
     const gap = nearest();
     pl = PLANETS[r.k];
-    r.n.copy(r.p).sub(pl.c).normalize();
+    turn(pl.c);
     if (gap <= 0.005) {
       r.p.copy(pl.c).addScaledVector(r.n, pl.r);
       const vr = r.v.dot(r.n);
@@ -473,15 +502,18 @@ export default function Space() {
   function camAt(out: THREE.Vector3) {
     const r = s.current;
     const d = 1.9 - 0.85 * (r.got >= 0 ? 1 : r.hold);
-    return out.copy(r.p).addScaledVector(r.f, -d * Math.cos(r.pitch)).addScaledVector(r.n, d * Math.sin(r.pitch) + 0.15);
+    return out.copy(r.p).addScaledVector(r.cf, -d * Math.cos(r.pitch)).addScaledVector(r.cu, d * Math.sin(r.pitch) + 0.15);
   }
 
   function follow(dt: number) {
-    const r = s.current, k = 1 - Math.exp(-dt * 6);
-    r.cp.lerp(camAt(r.b), 1 - Math.exp(-dt * 14));
+    const r = s.current, k = 1 - Math.exp(-dt * (r.ground ? 4 : 1.2));
     r.cu.lerp(r.n, k).normalize();
+    r.b.copy(r.f).addScaledVector(r.cu, -r.f.dot(r.cu));
+    if (r.b.lengthSq() > 1e-4) r.cf.lerp(r.b.normalize(), k);
+    r.cf.addScaledVector(r.cu, -r.cf.dot(r.cu)).normalize();
+    r.cp.lerp(camAt(r.b), 1 - Math.exp(-dt * 14));
     camera.position.copy(r.cp);
-    r.b.copy(r.p).addScaledVector(r.n, 0.35).lerp(r.goal, 0.4 * (r.got >= 0 ? 1 : r.hold));
+    r.b.copy(r.p).addScaledVector(r.cu, 0.35).lerp(r.goal, 0.4 * (r.got >= 0 ? 1 : r.hold));
     r.m.lookAt(r.cp, r.b, r.cu);
     camera.quaternion.setFromRotationMatrix(r.m);
   }

@@ -108,7 +108,7 @@ export default function Menu() {
       tmp.current.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     };
     const click = () => {
-      if (game.locked || game.mini || game.settings || blend.current < 0.9) return;
+      if (game.locked || game.mini || game.resume || game.settings || blend.current < 0.9) return;
       const h = hover.current;
       if (h === "play") game.lock();
       if (h === "settings") {
@@ -204,7 +204,7 @@ export default function Menu() {
     cur.current.pos.lerp(fo.pos, kf);
     cur.current.quat.slerp(fo.quat, kf);
     const v = cur.current;
-    const target = game.locked || game.mini ? 0 : 1;
+    const target = game.locked || game.mini || game.resume ? 0 : 1;
     blend.current += (target - blend.current) * (1 - Math.exp(-dt * (target ? 3 : 4)));
     const b = blend.current, e = b * b * (3 - 2 * b);
     if (b <= 0.001) saved.current.copy(camera.quaternion);
@@ -218,7 +218,7 @@ export default function Menu() {
     }
     game.menu = b;
     let hit: string | null = null;
-    if (!game.locked && !game.mini && !game.settings && b > 0.9) {
+    if (!game.locked && !game.mini && !game.resume && !game.settings && b > 0.9) {
       const t = tmp.current;
       t.ray.setFromCamera(t.ndc, camera);
       for (const w of words.current) if (t.ray.intersectObject(w.group, true).length) hit = w.id;

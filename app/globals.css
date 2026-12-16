@@ -50,3 +50,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .blink i { position: absolute; left: -10%; right: -10%; height: 52%; background: #0d0b12; transform: scaleY(0); }
 .blink i:first-child { top: 0; transform-origin: top; border-radius: 0 0 50% 50% / 0 0 40% 40%; }
 .blink i:last-child { bottom: 0; transform-origin: bottom; border-radius: 50% 50% 0 0 / 40% 40% 0 0; }
+.resume { position: fixed; inset: 0; z-index: 25; display: none; align-items: center; justify-content: center; background: rgba(10, 8, 20, 0.45); font: 400 46px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; cursor: pointer; }

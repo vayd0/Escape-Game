@@ -9,6 +9,7 @@ export default function LegoGame() {
   const close = () => {
     game.mini = "";
     setState("");
+    game.resume = true;
     game.lock();
   };
 

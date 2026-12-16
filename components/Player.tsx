@@ -341,6 +341,7 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       onLock={() => {
         game.locked = true;
         game.started = true;
+        game.resume = false;
       }}
       onUnlock={() => {
         game.locked = false;

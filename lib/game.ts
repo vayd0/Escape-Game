@@ -58,6 +58,7 @@ export const game = {
   space: false,
   blink: 0,
   flash: 0,
+  resume: false,
   astro: null as Object3D | null,
   vaseShards: [] as Object3D[],
   vacHeld: false,

@@ -118,7 +118,7 @@ export default function Space() {
     fig: null as THREE.Group | null, body: null as THREE.Object3D | null,
     legs: [] as THREE.Object3D[], arms: [] as THREE.Object3D[],
     goal: new THREE.Vector3(), cam: { value: new THREE.Vector3() },
-    p: new THREE.Vector3(), v: new THREE.Vector3(), f: new THREE.Vector3(1, 0, 0), face: new THREE.Vector3(1, 0, 0), dir: new THREE.Vector3(), cf: new THREE.Vector3(1, 0, 0), c1: new THREE.Vector3(), c2: new THREE.Vector3(), shot: new THREE.Vector3(), qs: new THREE.Quaternion(), n0: new THREE.Vector3(0, 1, 0), qn: new THREE.Quaternion(),
+    p: new THREE.Vector3(), v: new THREE.Vector3(), f: new THREE.Vector3(1, 0, 0), face: new THREE.Vector3(1, 0, 0), dir: new THREE.Vector3(), cf: new THREE.Vector3(1, 0, 0), jp: new THREE.Vector3(), jv: new THREE.Vector3(), sn: new THREE.Vector3(), sn0: new THREE.Vector3(), sd: new THREE.Vector3(), sq: new THREE.Quaternion(), dots: null as THREE.InstancedMesh | null, ring: null as THREE.Mesh | null, c1: new THREE.Vector3(), c2: new THREE.Vector3(), shot: new THREE.Vector3(), qs: new THREE.Quaternion(), n0: new THREE.Vector3(0, 1, 0), qn: new THREE.Quaternion(),
     giant: null as THREE.Mesh | null, src: null as THREE.Object3D | null, n: new THREE.Vector3(0, 1, 0),
     cp: new THREE.Vector3(), cu: new THREE.Vector3(0, 1, 0),
     q0: new THREE.Quaternion(), p0: new THREE.Vector3(),
@@ -163,6 +163,12 @@ export default function Space() {
     ast.name = "asteroids";
     g.add(ast);
     r.goal.copy(GOAL.c).add(new THREE.Vector3(0, GOAL.r + 0.55, 0));
+    r.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.022, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false }), 60);
+    r.dots.count = 0;
+    g.add(r.dots);
+    r.ring = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.17, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+    r.ring.visible = false;
+    g.add(r.ring);
     g.traverse((o) => { o.frustumCulled = false; });
     g.name = "spaceWorld";
     scene.add(g);
@@ -449,7 +455,51 @@ export default function Space() {
       if (r.rb > SHUT * 2 + 0.25) r.rb = -1;
     }
     animate(dt, now, mv);
+    preview(live && r.ground && r.hold <= 0, mv, now);
     follow(dt);
+  }
+
+  function preview(on: boolean, mv: number, now: number) {
+    const r = s.current;
+    if (!r.dots || !r.ring) return;
+    if (!on) { r.dots.count = 0; r.ring.visible = false; return; }
+    const h = 1 / 30;
+    r.jp.copy(r.p);
+    r.sd.copy(r.dir);
+    r.jv.copy(r.dir).multiplyScalar(mv * SPEED * 0.8).addScaledVector(r.n, JUMP);
+    r.sn.copy(r.n);
+    const start = r.k;
+    let land = -1, used = 0;
+    for (let i = 0; i < 100 && land < 0; i++) {
+      let k = 0, gap = Infinity;
+      PLANETS.forEach((pl, j) => { const d = r.jp.distanceTo(pl.c) - pl.r; if (d < gap) { gap = d; k = j; } });
+      r.sn0.copy(r.sn);
+      r.sn.copy(r.jp).sub(PLANETS[k].c).normalize();
+      r.sq.setFromUnitVectors(r.sn0, r.sn);
+      r.sd.applyQuaternion(r.sq);
+      let vr = r.jv.dot(r.sn);
+      r.jv.addScaledVector(r.sn, -vr).multiplyScalar(Math.exp(-h * (mv ? 0.2 : 1.5))).addScaledVector(r.sd, mv * 3 * h).clampLength(0, 2.6);
+      vr = Math.max(-1.8, vr - (vr > 0 ? G : G * 0.35) * h);
+      if (vr < 0 && gap < HOVER) vr += (-0.9 - vr) * (1 - Math.exp(-h * 7));
+      r.jv.addScaledVector(r.sn, vr);
+      r.jp.addScaledVector(r.jv, h);
+      gap = Infinity;
+      PLANETS.forEach((pl, j) => { const d = r.jp.distanceTo(pl.c) - pl.r; if (d < gap) { gap = d; k = j; } });
+      if (gap <= 0.005 && i > 2) { land = k; r.sn.copy(r.jp).sub(PLANETS[k].c).normalize(); r.jp.copy(PLANETS[k].c).addScaledVector(r.sn, PLANETS[k].r); break; }
+      if (gap > 3.5) break;
+      if (i % 2 === 1 && i > 2 && used < 60) { r.m.makeTranslation(r.jp.x, r.jp.y, r.jp.z); r.dots.setMatrixAt(used++, r.m); }
+    }
+    r.dots.count = used;
+    r.dots.instanceMatrix.needsUpdate = true;
+    const col = land < 0 ? 0xff6b6b : land !== start ? 0x8dffa8 : 0xffffff;
+    (r.dots.material as THREE.MeshBasicMaterial).color.setHex(col);
+    r.ring.visible = land >= 0;
+    if (land >= 0) {
+      (r.ring.material as THREE.MeshBasicMaterial).color.setHex(col);
+      r.ring.position.copy(r.jp).addScaledVector(r.sn, 0.012);
+      r.ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), r.sn);
+      r.ring.scale.setScalar(1 + Math.sin(now * 5) * 0.12);
+    }
   }
 
   function animate(dt: number, now: number, mv: number) {

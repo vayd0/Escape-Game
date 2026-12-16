@@ -245,7 +245,7 @@ export default function Space() {
       play(dt, now, r.t > DARK && r.intro >= 1);
       shard(dt);
       if (r.intro < 1) {
-        if (r.t > DARK * 0.6) r.intro = Math.min(1, r.intro + dt / 4.5);
+        if (r.t > DARK + 1.3) r.intro = Math.min(1, r.intro + dt / 4.5);
         const e = r.intro * r.intro * r.intro * (r.intro * (r.intro * 6 - 15) + 10);
         r.shot.set(1.25, 0.35, 0.9).add(r.goal);
         camera.position.lerpVectors(r.shot, r.cp, e).addScaledVector(UP, Math.sin(Math.PI * e) * 2.2);

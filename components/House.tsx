@@ -703,7 +703,7 @@ export default function House() {
     if (vs.state >= 2 && cineRef.current.done) {
       let best = REACH;
       for (const sh of c.vase.shards) {
-        if (!sh.visible || !sh.userData.rest || sh.userData.pk || (sh.userData.ash && vacRef.current.ash > 0.2)) continue;
+        if (!sh.visible || !sh.userData.rest || sh.userData.pk || (sh.userData.ash && vacRef.current.ash > 0.2) || (sh.userData.slide && !game.peek)) continue;
         const wp = sh.getWorldPosition(sh.userData.wp ??= new THREE.Vector3());
         const r = game.peek ? 0.15 : Math.max(sh.geometry.boundingSphere!.radius, 0.04);
         const d = camera.position.distanceTo(wp);

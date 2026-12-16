@@ -26,7 +26,7 @@ type Door = {
 
 type Drawer = { knob: THREE.Object3D; ang?: number; at?: number; group: THREE.Group; out?: THREE.Vector3; t: number; target: number; mid: THREE.Vector3; closed: number; idx: number[] };
 
-type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; mobile: THREE.Group; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; fridge: { low: THREE.Object3D; high: THREE.Object3D }; vase: { mesh: THREE.Mesh; shards: THREE.Mesh[]; label: THREE.Mesh; bowl: THREE.Object3D }; mice: THREE.Group[]; keys: { id: string; g: THREE.Group }[]; vac: THREE.Group; astro: THREE.Group; helm: THREE.Group; lego: (px: number, py: number, h: number, col: number, ry: number) => THREE.Group; dispose: () => void };
+type HouseCtx = { doors: Door[]; drawers: Drawer[]; stool: THREE.Group; hemi: THREE.HemisphereLight; mobile: THREE.Group; kennel: { eyes: THREE.Sprite[]; grr: THREE.Sprite[]; root: THREE.Group; near: number }; fridge: { low: THREE.Object3D; high: THREE.Object3D }; vase: { mesh: THREE.Mesh; shards: THREE.Mesh[]; label: THREE.Mesh; bowl: THREE.Object3D }; mice: THREE.Group[]; mouseHole: { p: THREE.Vector3; fam: THREE.Group[]; food: THREE.Group; runner: THREE.Group }; keys: { id: string; g: THREE.Group }[]; vac: THREE.Group; astro: THREE.Group; robot: THREE.Group; evil: THREE.Group; helm: THREE.Group; lego: (px: number, py: number, h: number, col: number, ry: number) => THREE.Group; dispose: () => void };
 
 const ROOMS: [number, number[][]][] = [
   [3, [[392, 78, 991, 506], [392, 506, 779, 604]]],
@@ -55,6 +55,8 @@ const roomBox = new THREE.Box3();
 const shineT = { value: 0 };
 const shineOn = { value: 1 };
 const shineShards = { value: 0 };
+const shineGlue = { value: 0 };
+const EVIL = new THREE.Vector3();
 const shineClone = (src: THREE.Material, k: { value: number }) => {
   const m = src.clone();
   const prev = src.onBeforeCompile, prevKey = src.customProgramCacheKey.bind(src);
@@ -159,6 +161,9 @@ const tmpV = new THREE.Vector3();
 const LEGO = new THREE.Vector3(planX(1046), 0.1, planZ(150)), ASTRO = new THREE.Vector3(planX(1122), 0.2, planZ(234)), kennelP = new THREE.Vector3();
 const fishUp = new THREE.Vector3(0, 1, 0), fishTip = new THREE.Vector3(), fishDir = new THREE.Vector3(), fishBase = new THREE.Vector3();
 const TUB = new THREE.Vector3(planX(185), 0.2, planZ(462));
+const MHOLE = new THREE.Vector3(planX(350), -2.58, planZ(491)), MCAM = new THREE.Vector3(planX(338), -1.84, planZ(345));
+const MRUN = [[272, 486], [346, 486], [350, 496], [350, 507]].map((p) => new THREE.Vector3(planX(p[0]), -2.68, planZ(p[1])));
+const MLA = new THREE.Vector3(planX(350), -2.56, planZ(491) - 0.3), MLL = new THREE.Vector3(planX(350), -2.54, planZ(491) + 0.06), MLT = new THREE.Vector3(planX(350), -2.64, planZ(514));
 const LS = 1.6, ST = 0.016 * LS, LSLOTS = [[4, 0, 0], [8, 0, 0], [12, 0, 0], [1, 0, Math.PI / 2], [15, 0, Math.PI / 2]];
 const legoPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), legoNdc = new THREE.Vector2(), legoP = new THREE.Vector3(), legoRay = new THREE.Raycaster(), legoE = new THREE.Euler();
 const heldQ = new THREE.Quaternion(), gripW = new THREE.Vector3(), FWD = new THREE.Vector3(0, 0, -1), HOLE = new THREE.Vector3(0, 0.019, -0.0375);
@@ -267,6 +272,7 @@ export default function House() {
   });
   const vacRef = useRef({ held: false, run: 0, ph: 0, ash: 1 });
   const fedRef = useRef(false);
+  const miceRef = useRef({ cine: 0, t: 0, end: -1, look: -1, out: -1, fed: false, i: 1, s0: new THREE.Vector3(), q0: new THREE.Quaternion(), q: new THREE.Quaternion(), aim: new THREE.Vector3() });
   const legoRef = useRef({ on: false, done: false, bricks: [] as THREE.Group[], ghosts: [] as THREE.LineSegments[], slot: [] as number[], at: [] as number[], o: new THREE.Vector3(), yaw: 0, drag: -1, snap: -1, q: new THREE.Quaternion(), bone: null as THREE.Group | null });
   const slotPos = (k: number, out: THREE.Vector3) => {
     const lr = legoRef.current, x = (LSLOTS[k][0] - 8) * ST, z = LSLOTS[k][1] * ST, cy = Math.cos(lr.yaw), sy = Math.sin(lr.yaw);
@@ -394,6 +400,14 @@ export default function House() {
     c.mobile.traverse((o) => skip.add(o));
     c.vac.traverse((o) => skip.add(o));
     c.mice.forEach((g) => g.traverse((o) => skip.add(o)));
+    const rnPc = new THREE.Mesh(c.vase.shards[4].geometry, c.vase.mesh.material);
+    rnPc.position.set(0, 0.066, -0.008);
+    rnPc.quaternion.setFromUnitVectors(tmpV.set(Math.sin(c.vase.shards[4].userData.mid), 0, Math.cos(c.vase.shards[4].userData.mid)), UP);
+    rnPc.rotateY(0.4);
+    rnPc.scale.setScalar(0.6);
+    rnPc.castShadow = true;
+    c.mouseHole.runner.add(rnPc);
+    [...c.mouseHole.fam, c.mouseHole.food, c.mouseHole.runner].forEach((g) => g.traverse((o) => skip.add(o)));
     c.keys.forEach((k) => { k.g.userData.keyId = k.id; k.g.userData.s0 = k.g.scale.x; k.g.traverse((o) => skip.add(o)); });
     const cave = c.doors[1];
     cave.target = cave.open;
@@ -406,7 +420,10 @@ export default function House() {
       });
     game.astro = c.astro.clone();
     game.vaseShards = c.vase.shards;
+    game.duel = { me: c.robot, foe: c.evil, glue: c.keys.find((q) => q.id === "glue")!.g };
     c.helm.traverse((o) => skip.add(o));
+    c.robot.traverse((o) => skip.add(o));
+    c.evil.traverse((o) => skip.add(o));
     const merged = mergeStatic(added, skip);
     const dyn = new Set<THREE.Object3D>([...skip].filter((o) => !o.userData.drawer));
     st.meshes.forEach((o) => dyn.add(o));
@@ -424,13 +441,13 @@ export default function House() {
     const shine = (root: THREE.Object3D, k: { value: number }) => root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || Array.isArray(m.material)) return;
-      const key = m.material.uuid + (k === shineShards ? "s" : "k");
+      const key = m.material.uuid + (k === shineShards ? "s" : k === shineGlue ? "g" : "k");
       if (!shineCache.has(key)) shineCache.set(key, shineClone(m.material, k));
       m.userData.baseMat = m.material;
       m.material = m.userData.shineMat = shineCache.get(key)!;
     });
     c.vase.shards.forEach((sh) => shine(sh, shineShards));
-    c.keys.forEach((q) => shine(q.g, shineOn));
+    c.keys.forEach((q) => shine(q.g, q.id === "glue" ? shineGlue : shineOn));
     shine(c.stool, shineOn);
     shine(c.helm, shineOn);
     c.keys.forEach((q) => fpOf(q.g));
@@ -558,6 +575,7 @@ export default function House() {
   useFrame((state, delta) => {
     const c = ctx.current;
     if (!c) return;
+    if (!game.locked && !game.mini && game.started) for (const d of c.drawers) if (d.target && (d.group === c.fridge.low || d.group === c.fridge.high)) { d.target = 0; d.at = undefined; }
     const now = state.clock.elapsedTime;
     c.mobile.rotation.y = now * 0.12;
     const kn = c.kennel, cam = kn.root.worldToLocal(tmpV.copy(state.camera.position));
@@ -690,7 +708,64 @@ export default function House() {
         gl.shadowMap.needsUpdate = true;
       }
     }
-    if (!lgr.on && !fr.on) legoZoom(70, delta);
+    const mr = miceRef.current, mh = c.mouseHole;
+    if (!lgr.on && !fr.on && mr.cine !== 1 && mr.look < 0) legoZoom(70, delta);
+    if (mr.fed && feet.y < -1) mh.fam.forEach((g, i) => { (g.userData.head as THREE.Object3D).rotation.x = 0.22 + Math.sin(now * 9 + i * 1.7) * 0.14; });
+    if (!mr.cine && game.keys.includes("torch") && feet.y < -1.2 && game.locked && game.started && !game.cine && !game.mini && !vacRef.current.held) {
+      mr.cine = 1;
+      mr.t = 0;
+      mr.end = -1;
+      mr.i = 1;
+      game.cine = true;
+      game.hand = game.keys.indexOf("torch");
+      game.torchOn = true;
+      mr.s0.copy(camera.position);
+      mr.q0.copy(camera.quaternion);
+      feet.set(MCAM.x, -2.68, MCAM.z);
+      mh.runner.position.copy(MRUN[0]);
+      mh.runner.rotation.y = Math.PI / 2;
+      mh.runner.visible = true;
+      mr.aim.copy(MRUN[0]).setY(-2.64);
+    }
+    if (mr.cine === 1) {
+      mr.t += delta;
+      const t = mr.t, r = mh.runner;
+      if (t > 1.1 && mr.end < 0) {
+        let step = 1.4 * delta;
+        while (step > 0 && mr.i < MRUN.length) {
+          const wp = MRUN[mr.i], dx = wp.x - r.position.x, dz = wp.z - r.position.z, dl = Math.hypot(dx, dz);
+          if (dl <= step) { r.position.x = wp.x; r.position.z = wp.z; step -= dl; mr.i++; }
+          else { r.position.x += (dx / dl) * step; r.position.z += (dz / dl) * step; step = 0; r.rotation.y += wrap(Math.atan2(dx, dz) - r.rotation.y) * Math.min(1, delta * 14); }
+        }
+        r.position.y = -2.68 + Math.abs(Math.sin(t * 34)) * 0.006;
+        (r.userData.legs as THREE.Object3D[]).forEach((l, i) => { l.rotation.x = Math.sin(t * 34 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.9; });
+        (r.userData.head as THREE.Object3D).rotation.y *= 0.8;
+        (r.userData.head as THREE.Object3D).rotation.x = Math.sin(t * 34) * 0.08;
+        if (mr.i >= MRUN.length) { mr.end = t; r.visible = false; }
+      } else if (mr.end < 0) (r.userData.head as THREE.Object3D).rotation.y = Math.sin(t * 9) * 0.5;
+      if (mr.end < 0) mr.aim.lerp(tmpV.copy(r.position).setY(-2.64), Math.min(1, delta * 10));
+      const k = ease(t / 1.0);
+      camera.position.lerpVectors(mr.s0, MCAM, k);
+      mr.q.setFromRotationMatrix(lookM.lookAt(camera.position, mr.aim, UP));
+      camera.quaternion.copy(mr.q0).slerp(mr.q, k);
+      legoZoom(t > 0.8 && (mr.end < 0 || t < mr.end + 0.4) ? 36 : 70, delta);
+      camera.updateMatrixWorld();
+      shadowDirty.v = true;
+      if (mr.end >= 0 && t > mr.end + 1.0) { mr.cine = 2; game.cine = false; }
+    }
+    if (mr.look >= 0) {
+      mr.look += delta;
+      const lt = mr.look;
+      if (mr.out < 0 && lt > 1.4 && (game.interact || lt > 9)) mr.out = lt;
+      game.interact = false;
+      const k = mr.out < 0 ? lt / 1.4 : 1 - (lt - mr.out) / 1.4;
+      camera.position.lerpVectors(mr.s0, MLA, ease(k / 0.6)).lerp(MLL, ease((k - 0.6) / 0.4));
+      mr.q.setFromRotationMatrix(lookM.lookAt(MLL, MLT, UP));
+      camera.quaternion.copy(mr.q0).slerp(mr.q, ease(k / 0.7));
+      legoZoom(mr.out < 0 ? 58 : 70, delta);
+      camera.updateMatrixWorld();
+      if (mr.out >= 0 && k <= 0) { mr.look = -1; game.cine = false; camera.position.copy(mr.s0); camera.quaternion.copy(mr.q0); }
+    }
     const po = pocketRef.current;
     if (po.o) {
       const pk = (performance.now() - game.pocket) / 420;
@@ -716,18 +791,24 @@ export default function House() {
       }
       if (shardHit && hit && hit.distance < best && !game.peek && !(drw && drw.target)) shardHit = null;
     }
+    const blockedTo = (g: THREE.Object3D, d: number) => {
+      const box = g.parent && g.parent !== scene ? g.parent : null;
+      const w = ray.intersectObjects(game.colliders, false).find((h) => { for (let o: THREE.Object3D | null = h.object; o; o = o.parent) if (o === box || o === g) return false; return true; });
+      return !!w && w.distance < d - 0.07;
+    };
     if (!game.cine) {
       let best = shardHit ? camera.position.distanceTo(shardHit.userData.wp) : REACH;
       for (const k of c.keys) {
-        if (!k.g.visible || game.keys.includes(k.id)) continue;
+        if (!k.g.visible || game.keys.includes(k.id) || (k.id === "glue" && !game.won)) continue;
         const wp = k.g.getWorldPosition(tmpV);
         const d = camera.position.distanceTo(wp);
-        if (d < best && ray.ray.distanceSqToPoint(wp) < (k.g.userData.pickR ?? 0.06) ** 2 && !(hit && !(drw && drw.target) && hit.distance < d - (hit.object.userData.drawer ? 0.12 : 0))) { best = d; shardHit = k.g; }
+        if (d < best && ray.ray.distanceSqToPoint(wp) < (k.g.userData.pickR ?? 0.06) ** 2 && !(hit && !(drw && drw.target) && hit.distance < d) && !blockedTo(k.g, d)) { best = d; shardHit = k.g; }
       }
     }
     const aimAt = (p: THREE.Vector3, r: number, max: number) => { const d = camera.position.distanceTo(p); return d < max && ray.ray.distanceSqToPoint(p) < r * r && !(hit && hit.distance < d - 0.3); };
     const onFish = !!shardHit?.userData.fish;
     const onLego = !legoRef.current.done && !fedRef.current && !vr.held && !shardHit && aimAt(LEGO, 0.25, 1.6);
+    const onHole = !shardHit && !vr.held && (mr.fed ? mr.look < 0 : game.keys.includes("cheese")) && aimAt(MHOLE, 0.3, 1.8);
     const onKennel = game.keys.includes("bone") && aimAt(c.kennel.root.localToWorld(kennelP.set(0, 0.25, -0.35)), 0.3, 1.8);
     st.mid.copy(c.stool.position).setY(0.55);
     let sofaHit = false;
@@ -743,26 +824,29 @@ export default function House() {
     if (peekHit && walled()) peekHit = false;
     const SQ = SEATS[seatI];
     if (sofaHit) { if (SQ.wc) sofaMid.set(SQ.x, 0.62, SQ.z); else sofaMid.set(SQ.x + SQ.sit - 0.05, 0.62, THREE.MathUtils.clamp(tmpV.z, SQ.z - SQ.L + 0.3, SQ.z + SQ.L - 0.3)); }
-    const onAstro = !game.mini && !vr.held && !shardHit && !onLego && aimAt(ASTRO, 0.2, 1.8);
-    const looked = onLego || onKennel || onFish || onAstro || shardHit ? null : st.held || onStool ? st : door ?? drw;
+    const onAstro = !game.mini && !game.spaceDone && !vr.held && !shardHit && !onLego && aimAt(ASTRO, 0.2, 1.8);
+    c.evil.getWorldPosition(EVIL).setY(EVIL.y + 0.07);
+    const onFight = !game.mini && !game.won && !vr.held && !shardHit && !onLego && !onAstro && camera.position.distanceTo(EVIL) < 1.5 && camera.position.x > planX(1001) && camera.position.z > planZ(316);
+    shineGlue.value = game.glueLit;
+    const looked = onHole || onLego || onKennel || onFish || onAstro || onFight || shardHit ? null : st.held || onStool ? st : door ?? drw;
     const free = game.locked && !game.approach && performance.now() > game.busy;
     game.hint = free && (drw ? true : !!door && door.pending === undefined && active.current !== door && waiting.current?.d !== door);
     if (st.held || onStool) game.hint = game.locked;
-    if (onVase || shardHit || onVac || onLego || onKennel || onAstro) game.hint = free;
+    if (onVase || shardHit || onVac || onLego || onKennel || onHole || onAstro || onFight) game.hint = free;
     const vacDrop = vr.held && !looked && !shardHit && !onVase;
     if (vacDrop) game.hint = free;
     if (game.cine) game.hint = false;
     if ((sofaHit && free) || (peekHit && free) || game.sit || game.peek) game.hint = game.locked;
-    game.hintText = onAstro ? "Jouer" : onLego ? "Construire" : onKennel ? "Donner l'os" : onVac ? "Prendre" : vacDrop && !sofaHit && !peekHit ? "Poser" : shardHit ? (onFish ? "Pêcher" : "Ramasser") : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
-    game.hintLocked = (onFish && !game.keys.includes("rod")) || (!onLego && !onKennel && !onAstro && !!door && !drw && !!door.lock && !game.keys.includes(door.lock));
-    game.hintOff = !onLego && !onKennel && !onAstro && !shardHit && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked;
+    game.hintText = onFight ? "Combattre" : onAstro ? "Jouer" : onLego ? "Construire" : onHole ? (mr.fed ? "Regarder" : "Donner le fromage") : onKennel ? "Donner l'os" : onVac ? "Prendre" : vacDrop && !sofaHit && !peekHit ? "Poser" : shardHit ? (onFish ? "Pêcher" : "Ramasser") : game.peek ? "Se relever" : peekHit && !looked ? "Regarder dessous" : game.sit ? "Se lever" : sofaHit && !looked ? "S'asseoir" : onVase ? "Pousser" : shardHit ? "Ramasser" : st.held ? "Lâcher" : onStool ? "Attraper" : (drw && drw.target) || (door && !drw && door.target !== door.closed) ? "Fermer" : "Ouvrir";
+    game.hintLocked = (onFish && !game.keys.includes("rod")) || (!onLego && !onKennel && !onHole && !onAstro && !onFight && !!door && !drw && !!door.lock && !game.keys.includes(door.lock));
+    game.hintOff = !onLego && !onKennel && !onHole && !onAstro && !onFight && !shardHit && (!!drw && drw.knob.getWorldPosition(tmpV).y - feet.y > (game.tip ? 1.25 : 1.1)) || game.hintLocked;
     if (game.hint && !looked && (sofaHit || game.sit || peekHit || game.peek)) {
       if (game.sit || game.peek) game.hintPos.set(0, -0.7, 0); else if (peekHit) game.hintPos.copy(tmpV).setY(Math.max(tmpV.y, 0.3)).project(camera); else game.hintPos.copy(sofaMid).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
     }
     if (game.hint && vacDrop && !sofaHit && !peekHit) { game.hintPos.set(0, -0.7, 0); game.hintTilt[0] = game.hintTilt[1] = 0; }
-    if (game.hint && (onVase || shardHit || onVac || onLego || onKennel || onAstro)) {
-      if (onLego || onKennel || onAstro) { const hp = onAstro ? ASTRO : onLego ? LEGO : kennelP; game.hintPos.copy(hp).setY(hp.y + 0.25).project(camera); }
+    if (game.hint && (onVase || shardHit || onVac || onLego || onKennel || onHole || onAstro || onFight)) {
+      if (onLego || onKennel || onHole || onAstro || onFight) { const hp = onFight ? EVIL : onAstro ? ASTRO : onLego ? LEGO : onHole ? MHOLE : kennelP; game.hintPos.copy(hp).setY(hp.y + 0.25).project(camera); }
       else if (onVac) c.vac.getWorldPosition(game.hintPos).setY(game.hintPos.y + 0.6).project(camera);
       else if (shardHit) { shardHit.getWorldPosition(game.hintPos); game.hintPos.setY(game.hintPos.y + 0.12).project(camera); } else game.hintPos.copy(c.vase.mesh.position).setY(c.vase.mesh.position.y + 0.3).project(camera);
       game.hintTilt[0] = game.hintTilt[1] = 0;
@@ -789,7 +873,7 @@ export default function House() {
     const held = heldId ? c.keys.find((q) => q.id === heldId)!.g : null;
     for (const q of c.keys) if (q.g !== held && q.g.userData.inHand) { q.g.visible = false; q.g.userData.inHand = false; }
     if (vr.held && game.hand >= 0) game.hand = -1;
-    game.carry = (!!held || vr.held) && !game.cine;
+    game.carry = (!!held || vr.held) && (!game.cine || mr.cine === 1);
     game.vacHeld = vr.held && !game.cine;
     game.fishing = fishRef.current.on && !fishRef.current.done && fishRef.current.lift < 0;
     if (vr.held) {
@@ -887,6 +971,9 @@ export default function House() {
     if (game.interact || forced) {
       game.interact = false;
       if (forced) {
+      } else if (onFight && free) {
+        game.hand = -1;
+        game.mini = "fight";
       } else if (onAstro && free) {
         game.hand = -1;
         game.mini = "space";
@@ -906,6 +993,26 @@ export default function House() {
         gl.domElement.style.cursor = "grab";
         gl.shadowMap.needsUpdate = true;
         window.dispatchEvent(new Event("lego-open"));
+      } else if (onHole && free) {
+        game.hand = -1;
+        if (mr.fed) {
+          mr.look = 0;
+          mr.out = -1;
+          mr.s0.copy(camera.position);
+          mr.q0.copy(camera.quaternion);
+          game.cine = true;
+        } else {
+          game.keys.splice(game.keys.indexOf("cheese"), 1);
+          const cg = c.keys.find((q) => q.id === "cheese")!.g;
+          cg.visible = false;
+          cg.userData.inHand = false;
+          (cg.userData.hud as THREE.Group).visible = false;
+          c.keys.splice(c.keys.findIndex((q) => q.id === "cheese"), 1);
+          mr.fed = true;
+          mh.food.visible = true;
+          c.vase.shards.forEach((s) => { if (s.userData.mice) s.visible = true; });
+          gl.shadowMap.needsUpdate = true;
+        }
       } else if (onKennel && free) {
         game.keys.splice(game.keys.indexOf("bone"), 1);
         game.hand = -1;
@@ -1029,7 +1136,7 @@ export default function House() {
           camera.getWorldDirection(dropV).setY(0).normalize();
           const dx = camera.position.x + dropV.x * 0.35, dz = camera.position.z + dropV.z * 0.35, a = Math.atan2(dropV.x, dropV.z);
           const torch = game.keys[di] === "torch";
-          const bone = game.keys[di] === "bone";
+          const bone = game.keys[di] === "bone" || game.keys[di] === "cheese";
           dg.position.set(dx, floorAt(dx, dz, camera.position.y - 0.2) + (torch ? 0.027 : bone ? 0 : 0.012), dz);
           if (torch) dg.rotation.set(0, a, Math.PI / 2); else if (bone) dg.rotation.set(0, a, 0); else dg.rotation.set(-Math.PI / 2, 0, a);
           dg.scale.setScalar(dg.userData.s0);
@@ -1396,7 +1503,7 @@ export default function House() {
         };
         const carried = c.vase.shards.filter((o) => !o.userData.bowl && !o.userData.ash);
         const spots: ((sh: THREE.Mesh) => void)[] = [
-          (sh) => flat(sh, planX(250), planZ(380), -2.68),
+          (sh) => { flat(sh, planX(341), planZ(482), -2.68); sh.userData.mice = true; },
           (sh) => flat(sh, planX(1205), planZ(420), 0.062),
           (sh) => {
             c.mobile.attach(sh);
@@ -1422,7 +1529,7 @@ export default function House() {
           },
           ...[[760, 150], [680, 535], [1080, 200], [1050, 340], [330, 380]].map((f) => (sh: THREE.Mesh) => flat(sh, planX(f[0]), planZ(f[1]))),
         ];
-        carried.forEach((sh, i) => { spots[i % spots.length](sh); sh.visible = !sh.userData.kennel || fedRef.current; sh.userData.rest = true; });
+        carried.forEach((sh, i) => { spots[i % spots.length](sh); sh.visible = (!sh.userData.kennel || fedRef.current) && (!sh.userData.mice || miceRef.current.fed); sh.userData.rest = true; });
         cn.mice.forEach((m) => { m.g.position.copy(m.home); m.g.rotation.y = m.homeR; m.g.visible = true; });
         shadowDirty.v = true;
       }

@@ -335,6 +335,7 @@ export default function Space() {
       game.hint = game.hintHold = false;
       game.hold = 0;
       game.shards++;
+      game.spaceDone = true;
       r.src.visible = false;
       r.src.userData.pk = true;
     }

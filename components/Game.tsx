@@ -6,6 +6,7 @@ import { EffectComposer, N8AO } from "@react-three/postprocessing";
 import { Stats } from "@react-three/drei";
 import House from "./House";
 import Space from "./Space";
+import Fight from "./Fight";
 import Player from "./Player";
 import Hands from "./Hands";
 import Furniture from "./Furniture";
@@ -145,6 +146,44 @@ function TorchHint() {
   );
 }
 
+function FightHud() {
+  const el = useRef<HTMLDivElement>(null);
+  const me = useRef<HTMLDivElement>(null);
+  const meT = useRef<HTMLDivElement>(null);
+  const foe = useRef<HTMLDivElement>(null);
+  const foeT = useRef<HTMLDivElement>(null);
+  const msg = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let id = 0;
+    const tr = { me: 1, foe: 1 };
+    const tick = () => {
+      el.current!.style.opacity = game.fight ? "1" : "0";
+      tr.me = game.fhp > tr.me ? game.fhp : tr.me + (game.fhp - tr.me) * 0.04;
+      tr.foe = game.ehp > tr.foe ? game.ehp : tr.foe + (game.ehp - tr.foe) * 0.04;
+      me.current!.style.width = `${game.fhp * 100}%`;
+      meT.current!.style.width = `${tr.me * 100}%`;
+      foe.current!.style.width = `${game.ehp * 100}%`;
+      foeT.current!.style.width = `${tr.foe * 100}%`;
+      el.current!.classList.toggle("low", game.fhp < 0.25);
+      el.current!.classList.toggle("heal", game.fheal);
+      if (msg.current!.textContent !== game.fightMsg) { msg.current!.textContent = game.fightMsg; if (game.fightMsg) msg.current!.animate([{ transform: "scale(2.4) rotate(-8deg)", opacity: 0 }, { transform: "scale(0.9) rotate(-4deg)", opacity: 1, offset: 0.7 }, { transform: "scale(1) rotate(-4deg)", opacity: 1 }], { duration: 420, easing: "ease-out" }); }
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return (
+    <div ref={el} className="fight">
+      <div className="fbar fme"><span className="fname">Toi</span><div className="ftrack"><i ref={meT} className="ftrail" /><i ref={me} className="ffill" /></div></div>
+      <div className="fvs">VS</div>
+      <div className="fbar ffoe"><span className="fname">Cyber-Nath</span><div className="ftrack"><i ref={foeT} className="ftrail" /><i ref={foe} className="ffill" /></div></div>
+      <div className="fheal">+ VIE</div>
+      <div className="fkeys"><span><img src={keyIcon(binds.interact) ?? ""} alt="" />Attaquer</span><span><img src={keyIcon(binds.jump) ?? ""} alt="" />Sauter</span></div>
+      <div ref={msg} className="fmsg" />
+    </div>
+  );
+}
+
 function Shards() {
   const el = useRef<HTMLDivElement>(null);
   const fade = useRef<HTMLDivElement>(null);
@@ -228,6 +267,7 @@ export default function Game() {
         <Stats />
         <House />
         <Space />
+        <Fight />
         <Outside />
         <Suspense fallback={null}>
           <Furniture />
@@ -240,6 +280,7 @@ export default function Game() {
       </Canvas>
       <Hint />
       <Shards />
+      <FightHud />
       <LegoGame />
       <TorchHint />
       <Blink />

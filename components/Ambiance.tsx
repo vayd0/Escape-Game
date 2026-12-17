@@ -101,8 +101,9 @@ export default function Ambiance() {
     ready: false, sun: null as THREE.DirectionalLight | null, sunP: new THREE.Vector3(), hemi: null as THREE.HemisphereLight | null,
     wins: [] as THREE.SpotLight[], beamM: null as THREE.ShaderMaterial | null, lamps: [] as THREE.MeshStandardMaterial[],
     beams: [] as Beam[], seeds: new Float32Array(0), lastSun: -1, flick: 1, flickT: 0,
-    env: null as THREE.Texture | null, shInit: false, fog: null as THREE.FogExp2 | null, fogC: new THREE.Color(),
-    probe: null as THREE.LightProbe | null, rooms: new Map<number, { sh: THREE.SphericalHarmonics3; env: THREE.Texture }>(), room: -1,
+    shInit: false, fog: null as THREE.FogExp2 | null, fogC: new THREE.Color(),
+    probe: null as THREE.LightProbe | null, rooms: new Map<number, { sh: THREE.SphericalHarmonics3 }>(),
+    probeSpots: [] as [number, THREE.Vector3][], probeIndex: 0, captureRoots: [] as THREE.Object3D[],
   });
 
   useEffect(() => {
@@ -141,37 +142,31 @@ export default function Ambiance() {
       const n = Math.min(8, r.beams.length) * DUST;
       w.dustG.setDrawRange(0, n);
       r.seeds = new Float32Array(n * 4).map(() => Math.random());
-      const pm = new THREE.PMREMGenerator(gl);
-      const spots: [number, THREE.Vector3][] = ROOMS.map(([id, rs]) => {
+      r.probeSpots = ROOMS.map(([id, rs]) => {
         const q = rs[0];
         return [id, new THREE.Vector3(planX((q[0] + q[2]) / 2), 1.25, planZ((q[1] + q[3]) / 2))];
       });
-      spots.push([CELLAR, new THREE.Vector3(planX(230), -1.6, planZ(380))]);
-      const hid = [w.root, ...w.halos];
-      hid.forEach((o) => { o.visible = false; });
-      const envs = new Map<number, THREE.Texture>(), start = r.rooms.size ? -1 : (roomAt(camera.position) || 3);
-      for (const [id, p] of spots) {
-        const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
-        const cc = new THREE.CubeCamera(0.05, 40, rt);
-        cc.layers.enableAll();
-        cc.position.copy(p);
-        cc.update(gl, scene);
-        const env = pm.fromCubemap(rt.texture).texture;
-        envs.set(id, env);
-        if (id === start) r.env = env;
-        LightProbeGenerator.fromCubeRenderTarget(gl, rt).then((lp) => { r.rooms.set(id, { sh: lp.sh, env }); rt.dispose(); });
-      }
-      hid.forEach((o) => { o.visible = true; });
-      pm.dispose();
-      if (r.env) { scene.environment = r.env; r.room = start; }
+      r.probeSpots.push([CELLAR, new THREE.Vector3(planX(230), -1.6, planZ(380))]);
+      r.captureRoots = [w.root, ...w.halos];
       r.probe = new THREE.LightProbe(new THREE.SphericalHarmonics3(), 0);
       scene.add(r.probe);
       r.fog = new THREE.FogExp2(0xc98f6a, 0.02);
       scene.fog = r.fog;
-      gl.compile(scene, camera);
-      gl.compile(w.root, camera, scene);
+      void gl.compileAsync(scene, camera);
     }
-    const here = roomAt(camera.position), rm = r.rooms.get(here) ?? r.rooms.get(r.room);
+    if (r.probeIndex < r.probeSpots.length) {
+      const [id, p] = r.probeSpots[r.probeIndex++];
+      const rt = new THREE.WebGLCubeRenderTarget(64, { type: THREE.HalfFloatType });
+      const cc = new THREE.CubeCamera(0.05, 40, rt);
+      cc.layers.enableAll();
+      cc.position.copy(p);
+      const visible = r.captureRoots.map((o) => o.visible);
+      r.captureRoots.forEach((o) => { o.visible = false; });
+      cc.update(gl, scene);
+      r.captureRoots.forEach((o, i) => { o.visible = visible[i]; });
+      LightProbeGenerator.fromCubeRenderTarget(gl, rt).then((lp) => { r.rooms.set(id, { sh: lp.sh }); rt.dispose(); });
+    }
+    const here = roomAt(camera.position), rm = r.rooms.get(here);
     if (r.fog) {
       if (scene.fog !== r.fog) scene.fog = r.fog;
       const cel = here === CELLAR;
@@ -182,11 +177,6 @@ export default function Ambiance() {
     if (rm && r.probe) {
       if (!r.shInit) { r.shInit = true; r.probe.sh.copy(rm.sh); }
       else for (let i = 0; i < 9; i++) r.probe.sh.coefficients[i].lerp(rm.sh.coefficients[i], 1 - Math.exp(-delta * 2.5));
-      if (here && here !== r.room && r.rooms.has(here) && r.env) {
-        r.room = here;
-        r.env = rm.env;
-        scene.environment = rm.env;
-      }
       r.probe.intensity = 2.4 * (1 - 0.5 * game.dark);
     }
     const d = game.started ? THREE.MathUtils.clamp((900 - game.timeLeft) / 900, 0, 1) : 0;

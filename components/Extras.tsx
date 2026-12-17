@@ -21,7 +21,7 @@ const BOARD_H = 0.55, WHACK_TIME = 30, DRUNK = 60;
 const HIT_X = Math.PI / 2 - 1.3, HAMMER_OFF = new THREE.Vector3(0, Math.cos(1.3), Math.sin(1.3)).multiplyScalar(-0.24).applyEuler(new THREE.Euler(HIT_X, 0.45, 0, "YXZ"));
 const WHACK_HELP = [{ icons: ["/ui/souris-gauche.svg"], text: "Taper" }];
 type Aim = "" | "car" | "rocket" | "beer" | "duck" | "whack" | "tablet";
-const TABLET = new THREE.Vector3(planX(1224) - 0.12, 0.6, planZ(162) + 0.45), LAPSE = 7;
+const TABLET = new THREE.Vector3(planX(1224) + 0.25, 0.56, planZ(162) + 0.62), LAPSE = 7;
 const PLAY_CAM = new THREE.Vector3(0, 0.21, 0.1), SCREEN_C = new THREE.Vector3(0, 0.0158, 0);
 const TABLET_HELP = [{ icons: ["/ui/souris-gauche.svg"], text: "Voler" }, { icons: ["cap:Espace"], text: "Voler" }];
 const ease = (x: number) => { const c = THREE.MathUtils.clamp(x, 0, 1); return c * c * (3 - 2 * c); };

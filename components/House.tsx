@@ -577,8 +577,8 @@ export default function House() {
           return out;
         };
         const start = new THREE.Vector3(planX(553), 0.06, planZ(321));
-        let inner = side(2, 4, 1.0);
-        for (const dd of [1.3, 1.15, 1.0]) { const q = side(2, 4, dd); if (!blocked(q.x, q.z) && clear(side(2, 4, 0.45), q)) { inner = q; break; } }
+        let inner = side(2, 4, 1.15);
+        for (const dd of [1.6, 1.45, 1.3, 1.15]) { const q = side(2, 4, dd); if (!blocked(q.x, q.z) && clear(side(2, 4, 0.45), q)) { inner = q; break; } }
         const path = [...nav(start, side(2, 4, -0.6)), side(2, 4, 0.45), inner];
         const kr = ROOMS.find((q) => q[0] === 4)![1][0];
         game.lose = {

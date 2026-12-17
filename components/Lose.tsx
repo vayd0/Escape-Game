@@ -51,7 +51,7 @@ export default function Lose() {
     }
     s.t += dt;
     const t = s.t, LOOK0 = 0.75, T0 = 3.4, runT = s.len / RUN, T1 = T0 + runT;
-    const TURN = T1 + 0.5, CLOSE = TURN + 0.1, BACK = CLOSE + 1.0, LEAN = BACK + 0.4 + L.path[L.path.length - 1].distanceTo(L.lean) * 0.6;
+    const TURN = T1 + 0.7, CLOSE = TURN + 0.55, BACK = CLOSE + 0.75, FACE = BACK + 0.7, LEAN = FACE + 0.4 + L.path[L.path.length - 1].distanceTo(L.lean) * 0.6;
     if (t > 0.6 && !s.car) { s.car = true; sfx("ambiance/voiture", 1.6); }
     let yawT = s.yaw, pitchT = 0, bob = 0, slide = 0;
     const P = s.p, end = L.path[L.path.length - 1];
@@ -74,8 +74,11 @@ export default function Lose() {
       P.copy(end);
       yawT = yawTo(L.door.x - P.x, L.door.z - P.z);
       if (t > CLOSE && !s.closeD) { s.closeD = true; L.open(2, false); }
+    } else if (t < FACE) {
+      P.copy(end);
+      yawT = yawTo(L.look.x - L.lean.x, L.look.z - L.lean.z);
     } else {
-      const u = S(t, BACK, LEAN);
+      const u = S(t, FACE, LEAN);
       P.lerpVectors(end, L.lean, u);
       yawT = yawTo(L.look.x - L.lean.x, L.look.z - L.lean.z);
       pitchT = -0.1;

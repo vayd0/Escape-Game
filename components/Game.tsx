@@ -4,8 +4,6 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { EffectComposer, N8AO } from "@react-three/postprocessing";
 import { useProgress } from "@react-three/drei";
-import { SOUNDS } from "@/lib/soundList";
-import { VOICES } from "@/lib/voices";
 import House from "./House";
 import Space from "./Space";
 import Fight from "./Fight";
@@ -13,7 +11,7 @@ import Glue from "./Glue";
 import Watch from "./Watch";
 import Lose from "./Lose";
 import Sheet, { Sheet3D, openSettings } from "./Sheet";
-import { loop, preloadAll, sfx, sfxPause } from "@/lib/sfx";
+import { loop, sfx, sfxPause } from "@/lib/sfx";
 import Player from "./Player";
 import Hands from "./Hands";
 import Furniture from "./Furniture";
@@ -226,15 +224,11 @@ function Loading() {
   const [gone, setGone] = useState(false);
   useEffect(() => {
     const t0 = performance.now();
-    let id = 0, readyAt = 0, done = 0, shown = 0, last = t0, positioned = false;
-    const ids = Object.values(VOICES).map((v) => v.f).filter((f) => f !== "MANQUANTE"), N = SOUNDS.length + ids.length;
-    preloadAll(SOUNDS, () => { done++; });
-    ids.forEach((f) => fetch(`/voix/${f}`, { cache: "force-cache" }).then((r) => r.blob()).catch(() => null).finally(() => { done++; }));
+    let id = 0, readyAt = 0, shown = 0, last = t0, positioned = false;
     const tick = () => {
       const now = performance.now(), fdt = Math.min(0.1, (now - last) / 1000), t = (now - t0) / 1000, { active: a, progress: pr, total: n } = st.current;
       const files = n === 0 ? 0 : pr / 100;
-      const audio = Math.min(1, done / N);
-      const p = files * 0.45 + audio * 0.4 + (game.fridge ? 0.1 : 0) + (game.menuReady ? 0.05 : 0);
+      const p = files * 0.9 + (game.fridge ? 0.05 : 0) + (game.menuReady ? 0.05 : 0);
       const target = t > 30 ? 1 : Math.min(1, p);
       const root = obj.current?.contentDocument?.documentElement as unknown as SVGSVGElement | undefined;
       shown = Math.min(target, shown + Math.min(fdt / 2, Math.max(0.004, (target - shown) * 0.08)));
@@ -253,7 +247,7 @@ function Loading() {
           }
         }
       }
-      const ready = shown >= 0.999 && (t > 30 || (!a && !!game.fridge && game.menuReady && done >= N));
+      const ready = shown >= 0.999 && (t > 30 || (!a && !!game.fridge && game.menuReady));
       if (ready && !readyAt) readyAt = now;
       if (readyAt && now - readyAt > 400) {
         box.current!.classList.add("hidden");

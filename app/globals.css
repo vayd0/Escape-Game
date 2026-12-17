@@ -37,7 +37,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .overlay.settings { pointer-events: auto; }
 .toggle.back { justify-content: center; }
 .game.in-menu .inv { opacity: 0; }
-.shards { position: fixed; z-index: 5; right: 180px; bottom: 130px; font: 400 32px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; pointer-events: none; transition: opacity 0.3s; }
+.game:not(.mice-placed) .inv, .game:not(.mice-placed) .sheet-icon, .game:not(.mice-placed) .slot-keys { opacity: 0; }
+.shards { position: fixed; z-index: 5; right: 40px; bottom: 130px; font: 400 32px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; pointer-events: none; transition: opacity 0.3s; }
 .fade { position: fixed; inset: 0; z-index: 8; width: 100%; height: 100%; pointer-events: none; }
 .torch-hint { position: fixed; z-index: 5; left: 120px; top: 30px; display: flex; align-items: center; gap: 10px; font: 400 28px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
 .torch-hint img { height: 44px; }
@@ -123,5 +124,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e7b98a; fon
 .headlamp span { font: 400 28px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.45); white-space: nowrap; transition: opacity 0.6s; }
 .game.in-menu .headlamp { opacity: 0 !important; }
 .loading-screen { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: #fff; transition: opacity 0.5s; }
+.loading-fallback { color: #2e2880; font: 400 42px/1 var(--font-gribouille), "Comic Sans MS", sans-serif; }
 .loading-screen.hidden { opacity: 0; pointer-events: none; }
-.loading-screen object { width: min(100vw, 177.78vh); height: auto; aspect-ratio: 16 / 9; pointer-events: none; }
+.loading-art { position: relative; width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; }
+.loading-art object { display: block; width: 100%; height: 100%; pointer-events: none; }
+.loading-progress { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); color: #2e2880; font: 700 clamp(20px, 2.2vw, 40px)/1 var(--font-fredoka), system-ui, sans-serif; opacity: 0; pointer-events: none; }

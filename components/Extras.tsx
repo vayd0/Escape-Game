@@ -13,7 +13,7 @@ import { loop, mouseSqueak, sfx, squeak } from "@/lib/sfx";
 const UPV = new THREE.Vector3(0, 1, 0);
 const RUG = new THREE.Vector3(planX(1078), 0.072, planZ(214));
 const BED = new THREE.Vector3(planX(1224), 0.06, planZ(162)), MONSTER = new THREE.Vector3(planX(1224) + 0.4, 0.06, planZ(162) - 0.58);
-const ROCKET0 = new THREE.Vector3(planX(1125), 0.06, planZ(370));
+const ROCKET0 = new THREE.Vector3(planX(1113), 0.06, planZ(321));
 const BEER = new THREE.Vector3(planX(670), 0.44, planZ(574));
 const OVEN = new THREE.Vector3(planX(418.75), 0.47, planZ(574.75));
 const BOARD = new THREE.Vector3(planX(256), -2.68, planZ(474));
@@ -113,6 +113,7 @@ function rocket() {
   flame.visible = false;
   g.add(flame);
   g.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.parent !== flame) o.castShadow = true; });
+  g.scale.setScalar(0.65);
   return { g, flame };
 }
 
@@ -827,10 +828,28 @@ export default function Extras() {
     drip: 4,
     wk: { on: false, scr: "", t: 0, score: 0, next: 0, end: -1, swing: -1, shake: 0, fov: 70, camP: new THREE.Vector3(), camQ: new THREE.Quaternion(), aim: new THREE.Vector3() },
   });
+  const wbHighlighted = useRef(false);
+  const fillWhackMice = () => {
+    if (w.wb.filled || !game.miceModel) return;
+    w.wb.filled = true;
+    w.wb.mice.forEach((m) => { const c = game.miceModel!.clone(true), form = game.musophobia ? "cursor" : "mouse"; c.visible = true; c.position.set(0, 0, 0); c.rotation.set(game.musophobia ? -0.04 : -0.25, 0, 0); c.scale.setScalar(1.35); c.userData.musophobiaWhack = true; c.traverse((o) => { if (o.userData.musophobiaForm) { o.visible = o.userData.musophobiaForm === form; if (o.userData.musophobiaForm === "cursor") o.rotation.x = Math.PI / 2; } o.castShadow = false; }); if (wbHighlighted.current) c.traverse((o) => { if (o.userData.musophobiaForm === "mouse") game.highlight?.(o); }); m.m.add(c); });
+  };
 
   useEffect(() => {
     scene.add(w.root);
+    fillWhackMice();
+    [w.car.g, w.rk.g, w.beer, w.tab.g].forEach((o) => game.highlight?.(o));
+    const mice = new Set<THREE.Object3D>(w.wb.mice.map((m) => m.m));
+    w.wb.g.children.forEach((o) => {
+      if (mice.has(o)) o.traverse((child) => { if (child.userData.musophobiaForm === "mouse") game.highlight?.(child); });
+      else game.highlight?.(o);
+    });
+    wbHighlighted.current = true;
     w.root.traverse((o) => { o.userData.wasVisible = o.visible; o.visible = true; });
+    if (game.miceModel) {
+      w.wb.filled = true;
+      w.wb.mice.forEach((m) => { const c = game.miceModel!.clone(true), form = game.musophobia ? "cursor" : "mouse"; c.visible = true; c.position.set(0, 0, 0); c.rotation.set(game.musophobia ? -0.04 : -0.25, 0, 0); c.scale.setScalar(1.35); c.traverse((o) => { if (o.userData.musophobiaForm) { o.visible = o.userData.musophobiaForm === form; if (o.userData.musophobiaForm === "cursor") o.rotation.x = Math.PI / 2; } o.castShadow = false; }); game.highlight?.(c); m.m.add(c); });
+    }
     gl.compile(w.root, camera, scene);
     w.tab.wd.crayons.forEach((c) => { c.g.visible = true; });
     gl.compile(w.tab.wd.s, w.tab.wd.cam);
@@ -973,13 +992,12 @@ export default function Extras() {
 
   useFrame((state, delta) => {
     const r = st.current, dt = Math.min(delta, 0.05), now = performance.now() / 1000, t = state.clock.elapsedTime;
-    if (!r.duck) r.duck = scene.getObjectByName("rubber_duck_toy") ?? null;
+    if (!r.duck) {
+      r.duck = scene.getObjectByName("rubber_duck_toy") ?? null;
+      if (r.duck) game.highlight?.(r.duck);
+    }
     if (Number.isNaN(r.fridge0) && game.fridge) { r.fridge0 = game.fridge.low.rotation.y; }
     const wb = w.wb;
-    if (!wb.filled && game.miceModel) {
-      wb.filled = true;
-      wb.mice.forEach((m) => { const c = game.miceModel!.clone(true); c.visible = true; c.position.set(0, 0, 0); c.rotation.set(-0.25, 0, 0); c.scale.setScalar(1.35); c.traverse((o) => { o.castShadow = false; }); m.m.add(c); });
-    }
     const blink = Math.floor(t * (r.wk.on ? 6 : 2)) % 2;
     wb.bulbs.forEach((b, i) => { b.material = (i + blink) % 2 ? wb.bulbOn : wb.bulbOff; });
 
@@ -1178,7 +1196,7 @@ export default function Extras() {
       w.wb.mice.forEach((m) => {
         if (m.want && k.t > m.until) m.want = 0;
         m.up += (m.want - m.up) * Math.min(1, dt * (m.want ? 14 : 10));
-        m.m.position.y = BOARD_H - 0.14 + m.up * 0.12;
+        m.m.position.y = BOARD_H - 0.14 + m.up * (game.musophobia ? 0.2 : 0.12);
         const sq = m.hit && k.t - m.hit < 0.35;
         m.m.scale.set(sq ? 1.35 : 1, sq ? 0.3 : 1, sq ? 1.35 : 1);
       });
@@ -1232,7 +1250,7 @@ export default function Extras() {
     game.hintOff = game.hintLocked = game.hintHold = false;
     game.hintTilt[0] = game.hintTilt[1] = 0;
     best[1].getWorldPosition(game.hintPos);
-    game.hintPos.y += best[0] === "whack" ? 0.95 : best[0] === "rocket" ? 1.0 : 0.15;
+    game.hintPos.y += best[0] === "whack" ? 0.95 : best[0] === "rocket" ? 0.65 : 0.15;
     game.hintPos.project(camera);
   });
 

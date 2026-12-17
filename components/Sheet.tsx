@@ -92,6 +92,7 @@ export default function Sheet() {
       if (e.repeat) return;
       if (view.flip) { setFlip(false); game.sheet = false; return; }
       if (!game.locked || game.mini || game.cine) return;
+      if (!game.sheet && !game.shardsPlaced) return;
       game.sheet = !game.sheet;
       if (game.sheet) game.hand = -1;
       sfx("objet/ramasser", 0.4, 1.3);
@@ -103,7 +104,7 @@ export default function Sheet() {
       if (view.menu) { hint.current!.style.opacity = "1"; hint.current!.style.left = `${view.hx * 100}%`; hint.current!.style.top = `${view.hy * 100}%`; hlbl.current!.textContent = "Fermer"; id = requestAnimationFrame(tick); return; }
       hlbl.current!.textContent = "Retourner";
       if (game.ready && !view.readyAt) view.readyAt = performance.now();
-      if (view.readyAt && !view.auto && performance.now() - view.readyAt > 2000 && game.locked && !game.mini && !game.cine && !game.end) { view.auto = true; game.sheet = true; game.hand = -1; sfx("objet/ramasser", 0.4, 1.3); }
+      if (view.readyAt && !view.auto && performance.now() - view.readyAt > 2000 && game.shardsPlaced && game.locked && !game.mini && !game.cine && !game.end) { view.auto = true; game.sheet = true; game.hand = -1; sfx("objet/ramasser", 0.4, 1.3); }
       if (game.cine || game.end) { if (view.flip) { view.flip = false; if (game.mini === "sheet") game.mini = ""; } game.sheet = false; }
       if (!view.flip && (!game.locked || game.mini)) game.sheet = false;
       wr.current!.style.opacity = !game.sheet && pending() ? "1" : "0";
@@ -224,7 +225,7 @@ const CW = 768, CH = 1024, PW = 0.24, PH = 0.32, SQ = 32;
 const SHOW = new THREE.Vector3(0, 0.025, -0.3), HIDE = new THREE.Vector3(0, -0.45, -0.25);
 const SLIDERS: [keyof typeof vols, string, string][] = [["music", "Musique", "#e8a21c"], ["sfx", "Effets", "#4caf50"], ["voice", "Voix", "#3f8fd6"]];
 const KEYS: [string, string][] = [["interact", "Interagir"], ["crouch", "S'accroupir"], ["tip", "Pointe des pieds"], ["jump", "Sauter"], ["run", "Courir"], ["sheet", "Feuille"], ["flip", "Retourner"]];
-const SY = (i: number) => 200 + i * 82, KY = (i: number) => 572 + i * 56, TY = 440, TX0 = 330, TX1 = 560;
+const SY = (i: number) => 200 + i * 82, KY = (i: number) => 612 + i * 48, TY = 440, MUSO_Y = 490, TOUCHES_Y = 550, TX0 = 330, TX1 = 560;
 
 const paper = (g: CanvasRenderingContext2D) => {
   g.fillStyle = "#fbfbf7";
@@ -413,9 +414,23 @@ export function Sheet3D() {
     g.font = `18px ${F}`;
     g.fillText(game.sketch ? "Activé" : "Désactivé", 584, TY);
     g.fillStyle = "#2a2a3a";
+    g.font = `34px ${F}`;
+    g.fillText("Mode musophobie", 120, MUSO_Y);
+    g.fillStyle = game.musophobia ? "#4caf50" : "#d8d4cc";
+    g.beginPath();
+    g.roundRect(500, MUSO_Y - 17, 72, 34, 17);
+    g.fill();
+    g.fillStyle = "#fff";
+    g.beginPath();
+    g.arc(game.musophobia ? 555 : 517, MUSO_Y, 13, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#7a7a86";
+    g.font = `18px ${F}`;
+    g.fillText(game.musophobia ? "Activé" : "Désactivé", 584, MUSO_Y);
+    g.fillStyle = "#2a2a3a";
     g.font = `40px ${F}`;
-    g.fillText("Touches", 120, 510);
-    pencil(g, "#e2553f", 3, [[120, 536], [210, 533], [262, 537]]);
+    g.fillText("Touches", 120, TOUCHES_Y);
+    pencil(g, "#e2553f", 3, [[120, 576], [210, 573], [262, 577]]);
     g.font = `30px ${F}`;
     KEYS.forEach(([k, label], i) => {
       const y = KY(i), waiting = view.wait === k;
@@ -457,13 +472,14 @@ export function Sheet3D() {
       const si = SLIDERS.findIndex((_, i) => Math.abs(h.y - SY(i)) < 32 && h.x > TX0 - 30 && h.x < TX1 + 30);
       if (si >= 0) { w.drag = SLIDERS[si][0]; setSlider(w.drag, h.x); return; }
       if (Math.abs(h.y - TY) < 28 && h.x > 100 && h.x < 720) { game.sketch = !game.sketch; localStorage.setItem("sketch", game.sketch ? "1" : "0"); view.sig += "s"; sfx("ui/clic", 0.6); return; }
+      if (Math.abs(h.y - MUSO_Y) < 28 && h.x > 100 && h.x < 720) { game.musophobia = !game.musophobia; localStorage.setItem("musophobia", game.musophobia ? "1" : "0"); view.sig += "m"; sfx("ui/clic", 0.6); return; }
       const ki = KEYS.findIndex((_, i) => Math.abs(h.y - KY(i)) < 26 && h.x > 100 && h.x < 700);
       if (ki >= 0) { view.wait = KEYS[ki][0]; view.sig += "w"; sfx("ui/clic", 0.6); }
     };
     const move = (e: PointerEvent) => {
       if (w.drag) { const h = hit(e); if (h) setSlider(w.drag, h.x); return; }
       const h = hit(e);
-      el.style.cursor = h && (SLIDERS.some((_, i) => Math.abs(h.y - SY(i)) < 32) || Math.abs(h.y - TY) < 28 || KEYS.some((_, i) => Math.abs(h.y - KY(i)) < 26)) ? "pointer" : "";
+      el.style.cursor = h && (SLIDERS.some((_, i) => Math.abs(h.y - SY(i)) < 32) || Math.abs(h.y - TY) < 28 || Math.abs(h.y - MUSO_Y) < 28 || KEYS.some((_, i) => Math.abs(h.y - KY(i)) < 26)) ? "pointer" : "";
     };
     const up = () => { if (w.drag) sfx("ui/clic", 0.5); w.drag = ""; };
     el.addEventListener("pointerdown", down);

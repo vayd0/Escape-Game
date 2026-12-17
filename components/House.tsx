@@ -251,6 +251,7 @@ export default function House() {
   const keysRef = useRef<{ id: string; g: THREE.Group }[]>([]);
   const sunRef = useRef<THREE.DirectionalLight | null>(null);
   const torchRef = useRef<{ g: THREE.Group; light: THREE.SpotLight } | null>(null);
+  const mouseMode = useRef(false);
   useFrame(({ clock }) => {
     shineT.value = clock.elapsedTime;
     shineShards.value = cineRef.current.done ? 1 : 0;
@@ -292,6 +293,7 @@ export default function House() {
   const unlock = useRef<{ d: Door; k: THREE.Group; t0: number; sd: number } | null>(null);
   useFrame((state, delta) => {
     const ic = hudIcon.current;
+    if (ic) ic.visible = game.shardsPlaced;
     if (!ic || game.menu > 0.5 || !game.started || game.cine) return;
     const { width: w, height: h } = state.size;
     hudCam.aspect = w / h;
@@ -440,6 +442,7 @@ export default function House() {
     c.vase.shards.forEach((o) => { skip.add(o); o.geometry.computeBoundingSphere(); });
     const icon = new THREE.Mesh(c.vase.shards[6].geometry, c.vase.mesh.material);
     icon.userData.mid = c.vase.shards[6].userData.mid;
+    icon.visible = false;
     icon.geometry.computeBoundingSphere();
     hud.clear();
     hud.add(icon, new THREE.AmbientLight(0xffffff, 1.4), dirL);
@@ -622,11 +625,26 @@ export default function House() {
       m.userData.baseMat = m.material;
       m.material = m.userData.shineMat = shineCache.get(key)!;
     });
+    const shineMouse = (root: THREE.Object3D) => root.traverse((o) => {
+      if (o.userData.musophobiaForm === "mouse") shine(o, shineOn);
+    });
+    const highlight = (root: THREE.Object3D) => shine(root, shineOn);
+    game.highlight = highlight;
     c.vase.shards.forEach((sh) => shine(sh, shineShards));
     c.keys.forEach((q) => shine(q.g, q.id === "glue" ? shineGlue : shineOn));
+    shine(c.vase.mesh, shineOn);
+    shine(c.vase.bowl, shineOn);
     shine(c.stool, shineOn);
     shine(c.helm, shineOn);
     shine(c.vac, shineVac);
+    shine(c.astro, shineOn);
+    shine(c.robot, shineOn);
+    shine(c.evil, shineOn);
+    shine(c.kennel.root, shineOn);
+    c.mouseHole.fam.forEach(shineMouse);
+    shine(c.mouseHole.food, shineOn);
+    shineMouse(c.mouseHole.runner);
+    shine(c.mouseHole.spotHead, shineOn);
     c.keys.forEach((q) => fpOf(q.g));
     c.vase.shards.forEach(fpOf);
     fpOf(c.vac.userData.grip);
@@ -647,6 +665,7 @@ export default function House() {
     hkRing.rotation.x = Math.PI / 2;
     const hkLine = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 1, 5).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xf4f1ea }));
     fr.hook.add(hkRing, hkLine);
+    shine(fr.hook, shineOn);
     fr.hook.traverse((o) => { o.frustumCulled = false; });
     fr.hook.position.set(0, -50, 0);
     scene.add(fr.hook);
@@ -655,6 +674,7 @@ export default function House() {
     gl.shadowMap.needsUpdate = true;
     return () => {
       sunRef.current = null;
+      if (game.highlight === highlight) game.highlight = null;
       for (let l = 3; l <= CELLAR; l++) camera.layers.enable(l);
       gl.shadowMap.autoUpdate = true;
       c.dispose();
@@ -758,6 +778,14 @@ export default function House() {
   useFrame((state, delta) => {
     const c = ctx.current;
     if (!c) return;
+    if (mouseMode.current !== game.musophobia) {
+      const form = game.musophobia ? "cursor" : "mouse";
+      scene.traverse((o) => {
+        if (o.userData.musophobiaForm) o.visible = o.userData.musophobiaForm === form;
+        if (o.userData.musophobiaWhack) o.rotation.x = game.musophobia ? -0.04 : -0.25;
+      });
+      mouseMode.current = game.musophobia;
+    }
     if (!game.locked && !game.mini && game.started) for (const d of c.drawers) if (d.target && (d.group === c.fridge.low || d.group === c.fridge.high)) { d.target = 0; d.at = undefined; }
     const now = state.clock.elapsedTime;
     c.mobile.rotation.y = now * 0.12;
@@ -992,7 +1020,7 @@ export default function House() {
     const vr = vacRef.current;
     const onVac = !!hit?.object.userData.vac && !vr.held;
     let shardHit = null as THREE.Object3D | null;
-    if (vs.state >= 2 && cineRef.current.done) {
+    if (vs.state >= 2 && cineRef.current.done && game.shardsPlaced) {
       let best = REACH;
       for (const sh of c.vase.shards) {
         if (!sh.visible || !sh.userData.rest || sh.userData.pk || (sh.userData.kennel && !fedRef.current) || (sh.userData.ash && vacRef.current.ash > 0.2) || (sh.userData.slide && !game.peek) || sh.userData.mobile) continue;
@@ -1787,6 +1815,7 @@ export default function House() {
         b.rotateOnWorldAxis(cn.right, -cn.bv.dot(cn.fwd) * delta / 0.11);
         if (tau >= fly.T) {
           cn.hitT = t;
+          cn.vo1 = voice.play("VO-01", "high");
           vs.dir.copy(cn.fwd).negate();
           shatter(true);
           sfx("objet/ballon_rebond", 0.9, 1.05, 0, 0.3);
@@ -1808,7 +1837,6 @@ export default function House() {
         if (b.position.x < planX(421) + 0.11 && b.position.y < 0.66) { b.position.x = planX(421) + 0.11; if (cn.bv.x < -0.4) sfx("objet/ballon_rebond", 0.6, 1.1, 0, 0.28); cn.bv.x = Math.abs(cn.bv.x) * 0.5; }
         shadowDirty.v = true;
       }
-      if (cn.hitT >= 0 && !cn.vo1 && t > cn.hitT + 0.25) cn.vo1 = voice.play("VO-01", "high");
       if (cn.hitT >= 0 && t > cn.hitT + 5.2 && cn.mice.length && !cn.mice[0].path.length) {
         const holes = (c as unknown as { holes: { p: THREE.Vector3; out: THREE.Vector3 }[] }).holes;
         const carry = c.vase.shards.filter((o) => !o.userData.bowl && !o.userData.ash).sort((a, b2) => a.position.z - b2.position.z);
@@ -1842,7 +1870,6 @@ export default function House() {
             wp.sh.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, m.n * 1.3, 0));
             wp.sh.scale.setScalar(1);
             m.n++;
-            if (!cn.vo2 && cn.vo1 && !m.path[m.i + 1]?.sh) { cn.vo2 = true; voice.play("VO-02", "normal"); }
           }
           m.i++;
           if (m.i >= m.path.length) { m.done = true; m.g.visible = false; }
@@ -1856,6 +1883,10 @@ export default function House() {
         }
         m.g.position.y = 0.06 + Math.abs(Math.sin(t * 26 + m.home.x * 40)) * 0.006;
       });
+      if (!cn.vo2 && cn.vo1 && cn.mice.every((m) => m.path.length > 0 && !m.path.slice(m.i).some((step) => step.sh))) {
+        cn.vo2 = true;
+        voice.play("VO-02", "normal");
+      }
       if (cn.mice.some((m) => m.path.length && !m.done)) shadowDirty.v = true;
       if (cn.endT < 0 && cn.hitT >= 0 && t > cn.hitT + 1.6) cn.endT = t;
       if (cn.cam && cn.endT >= 0) {
@@ -1869,6 +1900,7 @@ export default function House() {
       if (!cn.cam && !cn.placed && (cn.mice.every((m) => m.done) || t > cn.hitT + 25)) {
         cn.placed = true;
         game.shardsPlaced = true;
+        window.dispatchEvent(new Event("mice-placed"));
         gl.shadowMap.needsUpdate = true;
         const flat = (sh: THREE.Mesh, x: number, z: number, y?: number) => {
           scene.attach(sh);

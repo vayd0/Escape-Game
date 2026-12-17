@@ -5,6 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { game } from "@/lib/game";
 import { sfx } from "@/lib/sfx";
+import { voice } from "@/lib/voice";
 import { binds, keyIcon } from "@/lib/keys";
 import { planX, planZ } from "@/lib/buildHouse";
 
@@ -223,6 +224,7 @@ export default function Menu() {
       const h = hover.current;
       if (h) sfx("ui/clic", 0.6);
       if (h === "play") {
+        if (!game.started) voice.unlock();
         if (game.started) game.lock();
         else if (!go.current) { go.current = 0.0001; game.lockPending = true; game.lock(); }
       }

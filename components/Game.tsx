@@ -220,12 +220,13 @@ function Loading() {
   const { active, progress, total } = useProgress();
   const box = useRef<HTMLDivElement>(null);
   const obj = useRef<HTMLObjectElement>(null);
+  const percent = useRef<HTMLSpanElement>(null);
   const st = useRef({ active, progress, total });
   st.current = { active, progress, total };
   const [gone, setGone] = useState(false);
   useEffect(() => {
     const t0 = performance.now();
-    let id = 0, readyAt = 0, done = 0, shown = 0, last = t0;
+    let id = 0, readyAt = 0, done = 0, shown = 0, last = t0, positioned = false;
     const ids = Object.values(VOICES).map((v) => v.f).filter((f) => f !== "MANQUANTE"), N = SOUNDS.length + ids.length;
     preloadAll(SOUNDS, () => { done++; });
     ids.forEach((f) => fetch(`/voix/${f}`, { cache: "force-cache" }).then((r) => r.blob()).catch(() => null).finally(() => { done++; }));
@@ -236,10 +237,21 @@ function Loading() {
       const p = files * 0.45 + audio * 0.4 + (game.fridge ? 0.1 : 0) + (game.menuReady ? 0.05 : 0);
       const target = t > 30 ? 1 : Math.min(1, p);
       const root = obj.current?.contentDocument?.documentElement as unknown as SVGSVGElement | undefined;
-      if (t > 2 && root?.pauseAnimations) {
-        root.pauseAnimations();
-        shown = Math.min(target, shown + Math.min(fdt / 2, Math.max(0.004, (target - shown) * 0.08)));
-        root.setCurrentTime(2 + shown * 5.4);
+      shown = Math.min(target, shown + Math.min(fdt / 2, Math.max(0.004, (target - shown) * 0.08)));
+      percent.current!.textContent = `${Math.floor(shown * 100)}%`;
+      if (root) {
+        const vacuum = root.getElementById("aspirateur");
+        const vacuumRect = vacuum?.getBoundingClientRect();
+        const svgRect = root.getBoundingClientRect();
+        const artRect = obj.current!.getBoundingClientRect();
+        if (vacuumRect && svgRect.width && svgRect.height) {
+          percent.current!.style.left = `${(vacuumRect.left + vacuumRect.width / 2 - svgRect.left) * artRect.width / svgRect.width}px`;
+          percent.current!.style.top = `${(vacuumRect.top - 55 - svgRect.top) * artRect.height / svgRect.height}px`;
+          if (!positioned) {
+            percent.current!.style.opacity = "1";
+            positioned = true;
+          }
+        }
       }
       const ready = shown >= 0.999 && (t > 30 || (!a && !!game.fridge && game.menuReady && done >= N));
       if (ready && !readyAt) readyAt = now;
@@ -257,7 +269,10 @@ function Loading() {
   if (gone) return null;
   return (
     <div ref={box} className="loading-screen">
-      <object ref={obj} type="image/svg+xml" data="/ui/chargement.svg" aria-label="Chargement" />
+      <div className="loading-art">
+        <object ref={obj} type="image/svg+xml" data="/ui/chargement.svg" aria-label="Chargement" />
+        <span ref={percent} className="loading-progress">0%</span>
+      </div>
     </div>
   );
 }
@@ -454,7 +469,33 @@ function Shards() {
   const lastFade = useRef(-1);
   useEffect(() => {
     let id = 0;
+    let popped = false;
     const tick = () => {
+      if (!popped && game.shardsPlaced && game.started && game.locked && !game.cine && game.menu < 0.5) {
+        popped = true;
+        const targets = [
+          [".inv", 0],
+          [".shards", 60],
+          [".slot-keys", 120],
+          [".slot-keys .k1", 180],
+          [".slot-keys .k2", 240],
+          [".slot-keys .k3", 300],
+          [".sheet-icon", 360],
+          [".sheet-icon .tab", 420],
+        ] as const;
+        targets.forEach(([selector, delay]) => {
+          document.querySelector(selector)?.animate(
+            [
+              { transform: "scale(0.15)", opacity: 0 },
+              { transform: "scale(1.32)", opacity: 1, offset: 0.58 },
+              { transform: "scale(0.88)", opacity: 1, offset: 0.78 },
+              { transform: "scale(1.08)", opacity: 1, offset: 0.91 },
+              { transform: "scale(1)", opacity: 1 },
+            ],
+            { duration: 460, delay, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+          );
+        });
+      }
       if (el.current!.textContent !== `${game.shards}/15`) { if (el.current!.textContent) el.current!.animate([{ transform: "scale(1.6)" }, { transform: "scale(1)" }], { duration: 450, easing: "ease-out" }); el.current!.textContent = `${game.shards}/15`; }
       if (game.fade !== lastFade.current) {
         lastFade.current = game.fade;
@@ -475,7 +516,7 @@ function Shards() {
               g.fillRect(x * T + (T - sz) / 2, y * T + (T - sz) / 2, sz, sz);
             }
       }
-      el.current!.style.opacity = game.started && !game.cine && game.menu < 0.5 ? "1" : "0";
+      el.current!.style.opacity = game.started && game.shardsPlaced && !game.cine && game.menu < 0.5 ? "1" : "0";
       id = requestAnimationFrame(tick);
     };
     tick();
@@ -491,6 +532,7 @@ function Shards() {
 
 export default function Game() {
   const [locked, setLocked] = useState(false);
+  const [micePlaced, setMicePlaced] = useState(game.shardsPlaced);
   const [sketch, setSketch] = useState(true);
   const [contrast, setContrast] = useState(0.5);
   const [settings, setSettings] = useState(false);
@@ -499,6 +541,13 @@ export default function Game() {
     const open = () => openSettings();
     window.addEventListener("menu-settings", open);
     return () => window.removeEventListener("menu-settings", open);
+  }, []);
+
+  useEffect(() => {
+    const placed = () => setMicePlaced(true);
+    window.addEventListener("mice-placed", placed);
+    if (game.shardsPlaced) setMicePlaced(true);
+    return () => window.removeEventListener("mice-placed", placed);
   }, []);
 
   const closeSettings = () => {
@@ -510,6 +559,7 @@ export default function Game() {
     const v = localStorage.getItem("sketch") !== "0";
     game.sketch = v;
     setSketch(v);
+    game.musophobia = localStorage.getItem("musophobia") === "1";
     const c = Number(localStorage.getItem("contrast") ?? 0.5);
     game.contrast = c;
     setContrast(c);
@@ -537,7 +587,7 @@ export default function Game() {
   }, []);
 
   return (
-    <div className={locked ? "game" : "game in-menu"}>
+    <div className={`${locked ? "game" : "game in-menu"}${micePlaced ? " mice-placed" : ""}`}>
       <Canvas
         shadows="soft"
         dpr={1}

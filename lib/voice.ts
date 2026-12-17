@@ -21,6 +21,21 @@ export const voice = {
   flag(name: string) { flags.add(name); },
   has(name: string) { return flags.has(name); },
 
+  unlock() {
+    const player = getAudio();
+    player.pause();
+    player.src = `/voix/${VOICES["VO-01"].f}`;
+    player.muted = true;
+    player.volume = 0;
+    player.play().then(() => {
+      player.pause();
+      player.currentTime = 0;
+    }).catch((error: unknown) => {
+      player.pause();
+      console.warn("Impossible de déverrouiller les voix", error);
+    });
+  },
+
   play(id: string, pri: Pri = "normal") {
     const v = VOICES[id];
     if (!v) { console.warn(`voix inconnue ${id}`); return false; }
@@ -84,18 +99,27 @@ export const voice = {
 
 function start(id: string) {
   const v = VOICES[id];
+  const player = getAudio();
+  player.pause();
+  player.src = `/voix/${v.f}`;
+  player.muted = false;
+  player.volume = Math.min(1, voice.volume * vols.voice);
+  player.currentTime = 0;
+  if (!paused) player.play().catch((error: unknown) => {
+    console.warn(`Impossible de lire la voix ${id}`, error);
+    next();
+  });
+  lastPlayed.set(id, performance.now());
+  voice.current = { id, text: v.t, left: side };
+}
+
+function getAudio() {
   if (!audio) {
     audio = new Audio();
     audio.addEventListener("ended", next);
     audio.addEventListener("error", () => { console.warn(`voix illisible ${audio?.src}`); next(); });
   }
-  audio.pause();
-  audio.src = `/voix/${v.f}`;
-  audio.volume = Math.min(1, voice.volume * vols.voice);
-  audio.currentTime = 0;
-  if (!paused) audio.play().catch(() => next());
-  lastPlayed.set(id, performance.now());
-  voice.current = { id, text: v.t, left: side };
+  return audio;
 }
 
 function next() {

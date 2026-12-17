@@ -158,7 +158,7 @@ export default function Ambiance() {
         cc.update(gl, scene);
         const env = pm.fromCubemap(rt.texture).texture;
         envs.set(id, env);
-        if (id === start) r.env = pm.fromCubemap(rt.texture).texture;
+        if (id === start) r.env = env;
         LightProbeGenerator.fromCubeRenderTarget(gl, rt).then((lp) => { r.rooms.set(id, { sh: lp.sh, env }); rt.dispose(); });
       }
       hid.forEach((o) => { o.visible = true; });
@@ -182,7 +182,11 @@ export default function Ambiance() {
     if (rm && r.probe) {
       if (!r.shInit) { r.shInit = true; r.probe.sh.copy(rm.sh); }
       else for (let i = 0; i < 9; i++) r.probe.sh.coefficients[i].lerp(rm.sh.coefficients[i], 1 - Math.exp(-delta * 2.5));
-      if (here && here !== r.room && r.rooms.has(here) && r.env) { r.room = here; gl.copyTextureToTexture(rm.env, r.env); }
+      if (here && here !== r.room && r.rooms.has(here) && r.env) {
+        r.room = here;
+        r.env = rm.env;
+        scene.environment = rm.env;
+      }
       r.probe.intensity = 2.4 * (1 - 0.5 * game.dark);
     }
     const d = game.started ? THREE.MathUtils.clamp((900 - game.timeLeft) / 900, 0, 1) : 0;

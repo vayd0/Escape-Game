@@ -1068,6 +1068,7 @@ export default function Extras() {
       tb.placed = true;
       w.ray.set(w.v.set(TABLET.x, 1.6, TABLET.z), w.v2.set(0, -1, 0));
       w.ray.far = 2;
+      w.ray.camera = camera;
       w.ray.layers.enableAll();
       const hit = w.ray.intersectObjects(scene.children, true).find((h) => {
         for (let o: THREE.Object3D | null = h.object; o; o = o.parent) if (o === w.root || !o.visible) return false;

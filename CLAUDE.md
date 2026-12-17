@@ -15,8 +15,6 @@ Jeu 3D à la première personne dans une maison, on y joue un enfant. Stack : Ne
 
 - Exposer temporairement `window.__game = game` dans `lib/game.ts` et `window.__cam` dans `components/Player.tsx`.
 - Ces hooks doivent être RETIRÉS avant tout commit.
-- `?unlocked=true` dans l'URL ouvre toutes les portes.
-- `?complete=true` saute directement au recollage du vase puis à la fin.
 - L'utilisateur préfère tester lui-même : se limiter à `npx tsc --noEmit && pnpm run build` sauf demande.
 
 ## Architecture

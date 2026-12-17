@@ -210,32 +210,6 @@ export default function Menu() {
     v.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(v.pos, vt, new THREE.Vector3(0, 1, 0)));
   };
 
-  useEffect(() => {
-    if (new URLSearchParams(location.search).get("gui") !== "true") return;
-    const box = document.createElement("div");
-    box.style.cssText = "position:fixed;top:10px;right:10px;z-index:100;background:rgba(20,20,30,.85);color:#fff;font:12px monospace;padding:10px;border-radius:8px;display:flex;flex-direction:column;gap:6px;width:260px";
-    const ranges: Record<keyof typeof MCAM, [number, number, number]> = { x: [-1, 1, 0.005], y: [-0.5, 0.8, 0.005], d: [0.1, 3, 0.005], tx: [-1, 1, 0.005], ty: [-0.5, 0.5, 0.005], fov: [10, 100, 1] };
-    const out = document.createElement("pre");
-    out.style.cssText = "margin:0;white-space:pre-wrap;user-select:all";
-    const dump = () => { out.textContent = JSON.stringify(MCAM); };
-    (Object.keys(ranges) as (keyof typeof MCAM)[]).forEach((k) => {
-      const row = document.createElement("label");
-      row.style.cssText = "display:flex;gap:6px;align-items:center";
-      const inp = document.createElement("input");
-      const [mn, mx, st] = ranges[k];
-      Object.assign(inp, { type: "range", min: mn, max: mx, step: st, value: MCAM[k] });
-      inp.style.flex = "1";
-      const val = document.createElement("span");
-      val.textContent = `${MCAM[k]}`;
-      inp.oninput = () => { MCAM[k] = +inp.value; val.textContent = inp.value; placeView(); dump(); };
-      row.append(`${k} `, inp, val);
-      box.append(row);
-    });
-    box.append(out);
-    dump();
-    document.body.append(box);
-    return () => box.remove();
-  }, []);
   const tmp = useRef({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), ray: new THREE.Raycaster(), ndc: new THREE.Vector2(-9, -9) });
 
   useEffect(() => {

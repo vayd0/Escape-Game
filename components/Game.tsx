@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { Bloom, EffectComposer, N8AO } from "@react-three/postprocessing";
+import { EffectComposer, N8AO } from "@react-three/postprocessing";
 import { useProgress } from "@react-three/drei";
 import { SOUNDS } from "@/lib/soundList";
 import { VOICES } from "@/lib/voices";
@@ -121,7 +121,7 @@ function Subtitle() {
       mus.space.set(inSpace ? 0.35 * duck : 0);
       if (inSpace && performance.now() > alienAt) { if (alienAt) sfx("ambiance/alien", 0.12 + Math.random() * 0.1, 0.45 + Math.random() * 0.9, 900 + Math.random() * 2500); alienAt = performance.now() + 4000 + Math.random() * 7000; }
       if (!inSpace) alienAt = 0;
-      const c = voice.current, txt = c ? (voice.debug ? `[${c.id}] ` : "") + c.text : "";
+      const c = voice.current, txt = c ? c.text : "";
       if (txt !== last) { last = txt; el.current!.textContent = txt; el.current!.style.opacity = txt ? "1" : "0"; }
       id = requestAnimationFrame(tick);
     };
@@ -226,7 +226,7 @@ function Loading() {
   useEffect(() => {
     const t0 = performance.now();
     let id = 0, readyAt = 0, done = 0, shown = 0, last = t0;
-    const ids = Object.values(VOICES).map((v) => v.f), N = SOUNDS.length + ids.length;
+    const ids = Object.values(VOICES).map((v) => v.f).filter((f) => f !== "MANQUANTE"), N = SOUNDS.length + ids.length;
     preloadAll(SOUNDS, () => { done++; });
     ids.forEach((f) => fetch(`/voix/${f}`, { cache: "force-cache" }).then((r) => r.blob()).catch(() => null).finally(() => { done++; }));
     const tick = () => {
@@ -563,7 +563,6 @@ export default function Game() {
         <Hands />
         <EffectComposer multisampling={0}>
           <N8AO ref={(p) => { if (p) { (p as unknown as { autoDetectTransparency: boolean }).autoDetectTransparency = false; p.configuration.transparencyAware = false; } }} halfRes aoRadius={0.6} distanceFalloff={1} intensity={2.6} color="#3a2416" />
-          <Bloom mipmapBlur luminanceThreshold={0.92} luminanceSmoothing={0.12} intensity={0.45} radius={0.7} />
           <Cartoon />
         </EffectComposer>
       </Canvas>

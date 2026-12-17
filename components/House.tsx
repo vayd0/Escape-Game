@@ -258,10 +258,13 @@ export default function House() {
     shineAsh.value = vacRef.current.held ? 0.4 : 1;
   });
   const roomMask = useRef(-1);
+  const lastRoom = useRef(0);
   useFrame(({ camera }) => {
     const sun = sunRef.current, c = ctx.current;
     if (!sun || !c) return;
-    const here = roomAt(camera.position);
+    const detected = roomAt(camera.position);
+    if (detected) lastRoom.current = detected;
+    const here = detected || lastRoom.current;
     let vis = 0;
     if (!here) vis = 0x1f8;
     else {
@@ -499,18 +502,6 @@ export default function House() {
     const cave = c.doors[1];
     cave.target = cave.open;
     cave.group.rotation.y = cave.open;
-    if (["complete", "completed"].some((k) => new URLSearchParams(window.location.search).get(k) === "true")) {
-      game.shards = 15;
-      game.won = true;
-      game.keys.push("glue");
-      c.keys.find((q) => q.id === "glue")!.g.visible = false;
-    }
-    if (new URLSearchParams(window.location.search).get("unlocked") === "true")
-      c.doors.forEach((d) => {
-        d.lock = undefined;
-        d.target = d.open;
-        d.group.rotation.y = d.open;
-      });
     game.astro = c.astro.clone();
     game.vaseShards = c.vase.shards;
     game.finish = (kind) => {
@@ -614,6 +605,7 @@ export default function House() {
     scene.matrixAutoUpdate = false;
     sunRef.current = (scene.getObjectByProperty("isDirectionalLight", true) as THREE.DirectionalLight) ?? null;
     roomMask.current = -1;
+    lastRoom.current = 0;
     tools.current.ray.layers.enableAll();
     const tl = new THREE.SpotLight(0xfff0d0, 0, 14, 0.7, 0.6, 1.4);
     scene.add(tl, tl.target);
@@ -1203,7 +1195,7 @@ export default function House() {
       if (vacRef.current.held) game.interact = false;
       else if (heldId === "torch" && !game.hint) { game.torchOn = !game.torchOn; game.interact = false; sfx("objet/lampe_interrupteur", 0.8); }
     }
-    const lit = game.headlamp && feet.y < -0.3;
+    const lit = game.headlamp && feet.y < -0.3 && mr.cine !== 1 && mr.look < 0;
     const safe = safeRef.current;
     const bk = backRef.current;
     if (!lit && !game.cine && !bk.on && feet.y < -0.7 && feet.y > -1.7 && game.locked) {
@@ -1917,8 +1909,7 @@ export default function House() {
           },
           ...[[760, 150], [680, 535], [1080, 200], [1050, 340], [330, 380]].map((f) => (sh: THREE.Mesh) => flat(sh, planX(f[0]), planZ(f[1]))),
         ];
-        const full = ["complete", "completed"].some((k) => new URLSearchParams(window.location.search).get(k) === "true");
-        carried.forEach((sh, i) => { spots[i % spots.length](sh); sh.visible = !full && (!sh.userData.mice || miceRef.current.fed); sh.userData.rest = true; if (full) sh.userData.found = true; });
+        carried.forEach((sh, i) => { spots[i % spots.length](sh); sh.visible = !sh.userData.mice || miceRef.current.fed; sh.userData.rest = true; });
         cn.mice.forEach((m) => { m.g.position.copy(m.home); m.g.rotation.y = m.homeR; m.g.visible = false; });
         shadowDirty.v = true;
       }

@@ -17,7 +17,6 @@ let paused = false;
 
 export const voice = {
   current: null as null | { id: string; text: string; left: boolean },
-  debug: typeof location !== "undefined" && new URLSearchParams(location.search).get("vo") === "debug",
   volume: 1,
   flag(name: string) { flags.add(name); },
   has(name: string) { return flags.has(name); },

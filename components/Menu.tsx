@@ -220,7 +220,7 @@ export default function Menu() {
       tmp.current.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     };
     const click = () => {
-      if (game.locked || game.mini || game.resume || game.settings || blend.current < 0.9 || intro.current.t < 1 || go.current) return;
+      if (game.locked || game.mini || game.resume || game.settings || blend.current < 0.9 || go.current) return;
       const h = hover.current;
       if (h) sfx("ui/clic", 0.6);
       if (h === "play") {
@@ -410,8 +410,7 @@ export default function Menu() {
       if (go.current >= 1) {
         go.current = 0;
         game.lockPending = false;
-        game.started = true;
-        if (document.pointerLockElement) { game.locked = true; game.resume = false; } else game.lock();
+        if (document.pointerLockElement) { game.locked = true; game.started = true; game.resume = false; } else game.lock();
         pend.current = performance.now();
       }
     }
@@ -463,7 +462,7 @@ export default function Menu() {
     }
     game.menu = b;
     let hit: string | null = null;
-    if (!game.locked && !game.mini && !game.resume && !game.settings && b > 0.9 && intro.current.t >= 1) {
+    if (!game.locked && !game.mini && !game.resume && !game.settings && b > 0.9) {
       const t = tmp.current;
       t.ray.setFromCamera(t.ndc, camera);
       for (const w of words.current) {

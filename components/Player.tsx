@@ -436,10 +436,10 @@ export default function Player({ spawn = [0, 0.06, 0] as [number, number, number
       maxPolarAngle={Math.PI - 0.1}
       pointerSpeed={0.8}
       onLock={() => {
-        if (game.lockPending) return;
         game.locked = true;
-        game.started = true;
         game.resume = false;
+        if (game.lockPending) return;
+        game.started = true;
       }}
       onUnlock={() => {
         game.locked = false;
